@@ -16,7 +16,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 from paysim_schema import COLUMNS
 
 DEFAULT_SEED = 42
@@ -81,7 +80,7 @@ def _fraud_rows(rng: np.random.Generator, n_pairs: int) -> pd.DataFrame:
     steps = rng.integers(1, MAX_STEP + 1, size=n_pairs)
     balances = np.round(rng.lognormal(mean=11.5, sigma=1.2, size=n_pairs), 2)
     rows = []
-    for victim, mule, agent, step, bal in zip(victims, mules, agents, steps, balances):
+    for victim, mule, agent, step, bal in zip(victims, mules, agents, steps, balances, strict=True):
         rows.append(
             {
                 "step": step, "type": "TRANSFER", "amount": bal,

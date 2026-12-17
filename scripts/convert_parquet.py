@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 import duckdb
-
 from paysim_schema import COLUMNS, DUCKDB_TYPES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
