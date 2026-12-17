@@ -83,18 +83,32 @@ def _fraud_rows(rng: np.random.Generator, n_pairs: int) -> pd.DataFrame:
     for victim, mule, agent, step, bal in zip(victims, mules, agents, steps, balances, strict=True):
         rows.append(
             {
-                "step": step, "type": "TRANSFER", "amount": bal,
-                "nameOrig": victim, "oldbalanceOrg": bal, "newbalanceOrig": 0.0,
-                "nameDest": mule, "oldbalanceDest": 0.0, "newbalanceDest": bal,
-                "isFraud": 1, "isFlaggedFraud": int(bal > FLAG_THRESHOLD),
+                "step": step,
+                "type": "TRANSFER",
+                "amount": bal,
+                "nameOrig": victim,
+                "oldbalanceOrg": bal,
+                "newbalanceOrig": 0.0,
+                "nameDest": mule,
+                "oldbalanceDest": 0.0,
+                "newbalanceDest": bal,
+                "isFraud": 1,
+                "isFlaggedFraud": int(bal > FLAG_THRESHOLD),
             }
         )
         rows.append(
             {
-                "step": step, "type": "CASH_OUT", "amount": bal,
-                "nameOrig": mule, "oldbalanceOrg": bal, "newbalanceOrig": 0.0,
-                "nameDest": agent, "oldbalanceDest": 0.0, "newbalanceDest": bal,
-                "isFraud": 1, "isFlaggedFraud": 0,
+                "step": step,
+                "type": "CASH_OUT",
+                "amount": bal,
+                "nameOrig": mule,
+                "oldbalanceOrg": bal,
+                "newbalanceOrig": 0.0,
+                "nameDest": agent,
+                "oldbalanceDest": 0.0,
+                "newbalanceDest": bal,
+                "isFraud": 1,
+                "isFlaggedFraud": 0,
             }
         )
     return pd.DataFrame(rows)

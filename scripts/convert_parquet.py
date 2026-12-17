@@ -39,9 +39,7 @@ def convert(src: Path, dst: Path) -> tuple[int, int]:
         """,
         [src.as_posix()],
     )
-    rows, fraud = con.execute(
-        "SELECT count(*), sum(isFraud)::BIGINT FROM read_parquet(?)", [dst.as_posix()]
-    ).fetchone()
+    rows, fraud = con.execute("SELECT count(*), sum(isFraud)::BIGINT FROM read_parquet(?)", [dst.as_posix()]).fetchone()
     return int(rows), int(fraud or 0)
 
 
