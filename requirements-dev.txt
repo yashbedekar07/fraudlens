@@ -1,0 +1,4 @@
+# Development: runtime deps + the fraudlens package in editable mode + test/lint extras
+-r requirements.txt
+-e .
+pytest-cov

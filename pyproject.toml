@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fraudlens"
+version = "0.0.1"
+description = "Explainable fraud investigation workbench (simulated, PaySim)"
+requires-python = ">=3.11"
+authors = [
+  { name = "Yash David Bedekar" },
+  { name = "Pankaj Kailas Kumawat" },
+  { name = "Abhinav Reddy Tirumala" },
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

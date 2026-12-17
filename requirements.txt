@@ -1,0 +1,12 @@
+# Runtime dependencies (all free and open source)
+pandas
+numpy
+scikit-learn
+lightgbm
+shap
+pyarrow
+duckdb        # used by scripts/convert_parquet.py
+fastapi
+uvicorn
+pytest
+ruff
