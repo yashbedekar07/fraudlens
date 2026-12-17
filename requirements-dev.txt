@@ -2,3 +2,5 @@
 -r requirements.txt
 -e .
 pytest-cov
+pre-commit
+detect-secrets
