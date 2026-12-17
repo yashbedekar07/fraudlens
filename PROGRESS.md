@@ -43,3 +43,24 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Phase 1: P1.1 data access and licence (#4), then P1.2 EDA (#5).
 
 ### Spend: $0
+
+## 2026-12-17 (P1.1)
+
+### Completed
+- P1.1 Data access and licence ([#4](https://github.com/yashbedekar07/fraudlens/issues/4), [PR #21](https://github.com/yashbedekar07/fraudlens/pull/21)): Kaggle download scripts (Windows + bash) with SHA-256 checksums, CSV → Parquet (pyarrow, DuckDB optional), `make.ps1 data` / `make data`, synthetic fixture committed, `data/README.md` with licence (CC BY-SA 4.0, checked 2026-12-17) — Yash
+
+### Experiments & results
+- PaySim: 6,362,620 rows, 8,213 fraud (0.1291%), 16 `isFlaggedFraud`, steps 1–743; Parquet 200 MB, conversion 4.6 s on a laptop.
+- Tests: 13 passed, 0 skipped (fixture tests now active); CI green on PR #21, including the "no PaySim data downloaded" check.
+
+### Design changes
+- Parquet engine switched to pyarrow by default; DuckDB optional (`--engine duckdb`).
+
+### Obstacles & fixes
+- Smart App Control blocks DuckDB and pip's `kaggle.exe`, so the Kaggle CLI runs through Python and pyarrow does the conversion.
+- kaggle 2.2.5 misses its `six` dependency; added to requirements.
+
+### Next week
+- P1.2 EDA (#5), paired with Abhinav.
+
+### Spend: $0
