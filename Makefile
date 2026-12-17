@@ -7,12 +7,14 @@ else
 endif
 PYTHON ?= python
 
-.PHONY: help setup test lint
+.PHONY: help setup test lint data fixture
 
 help:
-	@echo "make setup  - create .venv and install requirements-dev.txt"
-	@echo "make test   - run pytest"
-	@echo "make lint   - ruff check + ruff format --check (same as CI)"
+	@echo "make setup    - create .venv and install requirements-dev.txt"
+	@echo "make test     - run pytest (synthetic fixture only)"
+	@echo "make lint     - ruff check + ruff format --check (same as CI)"
+	@echo "make data     - download PaySim from Kaggle, verify checksums, write data/processed/paysim.parquet"
+	@echo "make fixture  - regenerate tests/fixtures/paysim_fixture.csv (no Kaggle needed)"
 
 setup:
 	$(PYTHON) -m venv .venv
@@ -25,3 +27,10 @@ test:
 lint:
 	$(PY) -m ruff check .
 	$(PY) -m ruff format --check .
+
+data:
+	PATH="$(dir $(PY)):$$PATH" bash data/download.sh
+	$(PY) scripts/convert_parquet.py
+
+fixture:
+	$(PY) scripts/make_fixture.py

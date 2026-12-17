@@ -41,3 +41,12 @@ jobs:
 
       - name: Pytest (synthetic data only)
         run: pytest
+
+      # CI never downloads PaySim: tests use tests/fixtures/paysim_fixture.csv only,
+      # and no Kaggle token is configured in this workflow.
+      - name: Check that no PaySim data was downloaded
+        run: |
+          if [ -e data/raw ] || [ -e data/processed ]; then
+            echo "data/raw or data/processed exists in CI; tests must use the synthetic fixture only" >&2
+            exit 1
+          fi
