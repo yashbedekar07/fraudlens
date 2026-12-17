@@ -15,7 +15,7 @@ switch ($Target) {
     "help" {
         "setup  - create .venv and install requirements-dev.txt"
         "test   - run pytest"
-        "lint   - run ruff"
+        "lint   - ruff check + ruff format --check (same as CI)"
     }
     "setup" {
         Invoke-Step "python" @("-m", "venv", ".venv")
@@ -23,5 +23,8 @@ switch ($Target) {
         Invoke-Step $Py @("-m", "pip", "install", "-r", "requirements-dev.txt")
     }
     "test" { Invoke-Step $Py @("-m", "pytest") }
-    "lint" { Invoke-Step $Py @("-m", "ruff", "check", "src", "scripts", "tests") }
+    "lint" {
+        Invoke-Step $Py @("-m", "ruff", "check", ".")
+        Invoke-Step $Py @("-m", "ruff", "format", "--check", ".")
+    }
 }

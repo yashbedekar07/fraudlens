@@ -12,7 +12,7 @@ PYTHON ?= python
 help:
 	@echo "make setup  - create .venv and install requirements-dev.txt"
 	@echo "make test   - run pytest"
-	@echo "make lint   - run ruff"
+	@echo "make lint   - ruff check + ruff format --check (same as CI)"
 
 setup:
 	$(PYTHON) -m venv .venv
@@ -23,4 +23,5 @@ test:
 	$(PY) -m pytest
 
 lint:
-	$(PY) -m ruff check src scripts tests
+	$(PY) -m ruff check .
+	$(PY) -m ruff format --check .
