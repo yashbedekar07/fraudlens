@@ -1,0 +1,2 @@
+# Keep the synthetic test fixture byte-identical on every OS (tests compare it byte for byte).
+tests/fixtures/*.csv text eol=lf
