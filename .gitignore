@@ -1,4 +1,47 @@
-.venv/
-data/
+# --- Python ---
 __pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.ipynb_checkpoints/
+
+# --- Environments and secrets (never commit) ---
+.venv/
+venv/
+env/
 .env
+.env.*
+!.env.example
+kaggle.json
+.kaggle/
+
+# --- Data (raw PaySim is never committed; see data/README.md) ---
+data/raw/
+data/processed/
+*.csv
+!tests/fixtures/*.csv
+*.parquet
+
+# --- Model artefacts ---
+artifacts/
+
+# --- Frontend ---
+node_modules/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
