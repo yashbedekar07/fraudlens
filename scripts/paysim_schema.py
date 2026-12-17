@@ -52,9 +52,7 @@ DUCKDB_TYPES: dict[str, str] = {
     "isFlaggedFraud": "TINYINT",
 }
 
-VALID_TYPES: frozenset[str] = frozenset(
-    {"CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"}
-)
+VALID_TYPES: frozenset[str] = frozenset({"CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"})
 
 BALANCE_COLUMNS = ["oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"]
 
