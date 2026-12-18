@@ -64,3 +64,28 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P1.2 EDA (#5), paired with Abhinav.
 
 ### Spend: $0
+
+## 2026-12-18 (P1.2)
+
+### Completed
+- P1.2 EDA ([#5](https://github.com/yashbedekar07/fraudlens/issues/5), [PR #23](https://github.com/yashbedekar07/fraudlens/pull/23)): `scripts/eda_report.py` → `docs/eda.md` + 5 figures in `docs/figures/eda/`, `notebooks/01_eda.ipynb` (outputs cleared), leakage table for P1.4, fixture-only tests — Yash (pair: Abhinav; review: Pankaj)
+
+### Experiments & results
+- Fraud only in TRANSFER (4,097) and CASH_OUT (4,116); none to merchant accounts.
+- Proposal split: train 0.077% fraud, calibration 0.39% (1,084 frauds), test 0.53% (1,052) — both above the 300-fraud target, but a ~7x prevalence shift.
+- Drain pattern (amount = oldbalanceOrg): 97.8% of frauds vs 1 of 2.76M legit TRANSFER/CASH_OUT — a simulator artefact.
+- Night hours (0–6) fraud rate 2.03% vs 0.094%; `isFlaggedFraud` recall 0.19% (16 hits); origin accounts repeat in 0.29% of rows (gap G6 confirmed).
+- Tests: 18 passed; CI green on PR #23 and on main.
+
+### Design changes
+- Mask `newbalanceOrig`, `newbalanceDest` and `isFlaggedFraud` in the P1.4 registry; `isFraud` is the label only.
+- Drop the proposal feature "destination's prior CASH_OUT share after incoming TRANSFER": no TRANSFER → CASH_OUT chain exists through account IDs.
+- P1.3: the split risk is prevalence shift, not test size; calibrate on the calibration period. P2.4 reports results with and without the drain feature.
+
+### Obstacles & fixes
+- PR #23 was closed by mistake right after opening; reopened, CI re-ran green.
+
+### Next week
+- P1.3 temporal split (#6), P1.4 feature registry and leakage-safe builder (#7).
+
+### Spend: $0
