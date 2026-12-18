@@ -4,6 +4,7 @@ numpy
 scikit-learn
 lightgbm
 shap
+matplotlib    # EDA figures (scripts/eda_report.py)
 pyarrow       # default Parquet engine for scripts/convert_parquet.py
 kaggle        # PaySim download (make data); never used in CI
 six           # missing dependency of kaggle 2.x

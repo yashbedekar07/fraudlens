@@ -4,3 +4,4 @@
 pytest-cov
 pre-commit
 detect-secrets
+ipykernel        # run notebooks/ in VS Code or Jupyter (pip install jupyterlab for the browser UI)
