@@ -12,11 +12,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import convert_parquet  # noqa: E402
+from conftest import requires_parquet  # noqa: E402
 from paysim_schema import COLUMNS  # noqa: E402
 
 FIXTURE = REPO_ROOT / "tests" / "fixtures" / "paysim_fixture.csv"
 
 
+@requires_parquet
 @pytest.mark.skipif(not FIXTURE.exists(), reason="fixture not generated (make fixture)")
 def test_pyarrow_engine_writes_typed_parquet(tmp_path):
     out = tmp_path / "fixture.parquet"

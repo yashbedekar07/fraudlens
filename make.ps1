@@ -1,6 +1,6 @@
 # FraudLens developer commands for Windows (same targets as the Makefile).
-# Usage: .\make.ps1 setup | test | lint | data | fixture
-param([ValidateSet("help", "setup", "test", "lint", "data", "fixture")][string]$Target = "help")
+# Usage: .\make.ps1 setup | test | lint | data | split | fixture
+param([ValidateSet("help", "setup", "test", "lint", "data", "split", "fixture")][string]$Target = "help")
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -17,6 +17,7 @@ switch ($Target) {
         "test     - run pytest (synthetic fixture only)"
         "lint     - ruff check + ruff format --check (same as CI)"
         "data     - download PaySim from Kaggle, verify checksums, write data/processed/paysim.parquet"
+        "split    - split data/processed/paysim.parquet by step into train/calibration/test/later (configs/splits.yaml)"
         "fixture  - regenerate tests/fixtures/paysim_fixture.csv (no Kaggle needed)"
     }
     "setup" {
@@ -33,5 +34,6 @@ switch ($Target) {
         Invoke-Step "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "scripts\download_data.ps1"))
         Invoke-Step $Py @("scripts/convert_parquet.py")
     }
+    "split" { Invoke-Step $Py @("-m", "fraudlens.data.split") }
     "fixture" { Invoke-Step $Py @("scripts/make_fixture.py") }
 }

@@ -54,7 +54,9 @@ The proposal's split (§6.3, marked as an assumption to fix after EDA), measured
 | train | 1-400 | 5,787,030 | 4,477 | 0.077% |
 | calibration | 401-500 | 274,777 | 1,084 | 0.395% |
 | test | 501-600 | 197,240 | 1,052 | 0.533% |
-| later snapshots | 601-744 | 103,573 | 1,600 | 1.545% |
+| later snapshots | 601-743 | 103,573 | 1,600 | 1.545% |
+
+P1.3 adopted these boundaries in `configs/splits.yaml`. The split, the fraud counts per period and how the prevalence shift is handled are in [split.md](split.md).
 
 Hours 0-6: 1.8% of rows, fraud rate 2.03%; other hours: 0.094%.
 
@@ -168,7 +170,7 @@ Input for the feature availability registry (P1.4). *Before* = known when the tr
 
 1. **Imbalance (0.129% fraud).** Accuracy is meaningless; report PR-AUC, recall at fixed precision and metrics at fixed review capacities (P2.6). Calibration and test periods need enough frauds, not just rows.
 2. **Fraud occurs only in CASH_OUT, TRANSFER.** These types are 43.5% of rows. The baseline rule (P2.1) and the review queue can be restricted to them; the other types can be auto-scored as low risk, which the UI should say explicitly rather than hide.
-3. **Time split (P1.3).** Steps after 400 hold 9.0% of rows but 45.5% of frauds (fraud rate 0.65% vs 0.077% before). With the proposal's periods, train has 0.077% fraud but calibration 0.39% and test 0.53%. Both clear the 300-fraud target (1,084 and 1,052), so the risk in gap G5 is prevalence shift, not a tiny test set. Report prevalence per period, calibrate on the calibration period (not train), and give a prevalence-adjusted cost.
+3. **Time split (P1.3).** Steps after 400 hold 9.0% of rows but 45.5% of frauds (fraud rate 0.65% vs 0.077% before). With the proposal's periods, train has 0.077% fraud but calibration 0.39% and test 0.53%. Both clear the 300-fraud target (1,084 and 1,052), so the risk in gap G5 is prevalence shift, not a tiny test set. Report prevalence per period, calibrate on the calibration period (not train), and give a prevalence-adjusted cost (decided in [split.md](split.md)).
 4. **Hour of day.** Hours 0-6 carry 1.8% of rows but a fraud rate of 2.03% vs 0.094% at other hours: fraud volume is roughly flat while legitimate volume follows a daily cycle. `hour = step % 24` is a useful pre-event feature, but the effect is partly a simulator artefact; mention it in the model card.
 5. **Account draining is almost a perfect separator, and that is a simulator artefact.** 97.8% of frauds move exactly the origin's whole balance (amount = oldbalanceOrg), against 1 of 2,762,196 legitimate TRANSFER/CASH_OUT; 90.1% of legitimate ones move more than the balance, which a real bank would refuse. The drain flag is pre-event and allowed, but it makes the rule baseline (P2.1) very strong and model scores look near-perfect. P2.4 should report results with and without it so the comparison is honest.
 6. **Post-event balances leak.** Destination balances stay at 0 for 49.6% of frauds vs 0.1% of legitimate TRANSFER/CASH_OUT, and balance arithmetic errors differ sharply by class. `newbalanceOrig` and `newbalanceDest` must be masked (P1.4) and only used in the leakage experiment (P2.4).

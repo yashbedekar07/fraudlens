@@ -44,6 +44,7 @@ def test_report_has_every_section(report):
     for heading in SECTIONS:
         assert heading in md, heading
     assert "tests/fixtures/paysim_fixture.csv" in md
+    assert "[split.md](split.md)" in md
 
 
 def test_stats_match_fixture(report):
