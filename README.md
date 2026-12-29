@@ -27,6 +27,36 @@ Needs Python 3.11+.
 
 On macOS/Linux use `make setup`, `make test` and `make lint`.
 
+## Setup with WSL (recommended on Windows for the data steps)
+
+Windows can block the pyarrow and DuckDB DLLs, and then Parquet files cannot be read or written. WSL avoids this without changing any Windows security setting. Run Python in Ubuntu and keep using git from Windows.
+
+1. In PowerShell, check that Ubuntu runs on WSL version 2:
+
+   ```powershell
+   wsl -l -v
+   ```
+
+2. In Ubuntu, create the virtual environment in your Linux home folder (once). Quote the path, because it may contain spaces:
+
+   ```bash
+   sudo apt update && sudo apt install -y python3-venv make
+   cd "/mnt/d/path to/fraudlens"
+   python3 -m venv ~/.venvs/fraudlens
+   source ~/.venvs/fraudlens/bin/activate
+   python -m pip install -r requirements-dev.txt
+   python -c "import pyarrow.parquet; print('Parquet OK')"
+   ```
+
+3. In each new Ubuntu terminal, `cd` to the repo, activate the environment and pass `PY=python` to make:
+
+   ```bash
+   source ~/.venvs/fraudlens/bin/activate
+   make test PY=python
+   make lint PY=python
+   make split PY=python    # needs data/processed/paysim.parquet, see data/README.md
+   ```
+
 The PaySim data is not in the repository; see [data/README.md](data/README.md).
 
 ## Repository layout

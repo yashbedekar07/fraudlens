@@ -111,3 +111,24 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Run `make split` where Parquet loads (CI image or Docker), then P1.4 feature registry and leakage-safe builder (#7).
 
 ### Spend: $0
+
+## 2026-12-29 (P1.3, Parquet files)
+
+### Completed
+- P1.3 finished ([#6](https://github.com/yashbedekar07/fraudlens/issues/6), branch `feature/phase-1-data`): the four files `data/processed/{train,calibration,test,later}.parquet` are written (git-ignored, never committed). README has WSL setup steps — Yash
+
+### Experiments & results
+- Recounted from the written files: train 5,787,030 rows / 4,477 fraud, calibration 274,777 / 1,084, test 197,240 / 1,052, later 103,573 / 1,600. They add up to the full file (6,362,620 / 8,213) and match the 2026-12-26 numbers.
+- `docs/eda.md` regenerated with `scripts/eda_report.py`: no difference, so the hand edit of 2026-12-26 was correct. The figures show the same content; only the PNG encoding changed with the matplotlib version, so the committed figures stay.
+- Tests in WSL: 46 passed, 0 skipped (the 3 Parquet tests now run); ruff clean.
+
+### Design changes
+- Python now runs in WSL Ubuntu, git stays on Windows.
+
+### Obstacles & fixes
+- Windows blocks pyarrow's Parquet DLL. WSL 2 runs the Linux build of pyarrow, so no Windows security setting was changed. Ubuntu needed the `python3-venv` package first.
+
+### Next week
+- P1.4 feature registry and leakage-safe builder (#7), then P1.5 leakage tests (#8).
+
+### Spend: $0
