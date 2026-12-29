@@ -14,6 +14,20 @@
 
 ---
 
+## Design changes since version 1.1
+
+Recorded on 2026-12-29. The text below this section is still version 1.1 (as is the Word copy), so where they disagree, this table is right.
+
+| Change | Before (v1.1) | Now | Sections affected |
+|---|---|---|---|
+| Repository | Private repository on GitHub Free | **Public repository** (since 2026-12-18). No secrets, PaySim rows or Parquet files are ever committed | §7 (DevOps), §7.2 |
+| Local environment | Docker and `docker compose up` | **WSL (Ubuntu)** for all Python work, git on Windows. No Docker | NFR-9, NFR-12, §5.2, §7, §7.2, §10 (week 8), §13 |
+| UI and deployment | React + Vite + TypeScript, Streamlit only as a fallback | **Streamlit** for the UI and the deployment | §5.2, §7, §7.2, §12, §13 |
+
+Nothing has been built for these changes yet, apart from the WSL setup steps in the README. To decide before the backend and UI work starts: how the database runs without Docker (v1.1 plans PostgreSQL in Docker), where Streamlit is deployed at no cost, and what replaces the frontend tests that assumed React (Vitest, Playwright).
+
+---
+
 ## 1. Problem statement
 
 Payment providers detect fraud with risk models, but a model score is not a decision. A human investigator still has to look at each flagged transaction, understand *why* it was flagged, decide what to do, and leave a record that someone else can audit. Three things make this hard in practice:

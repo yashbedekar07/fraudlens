@@ -176,3 +176,24 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Phase 1 pull request, then Phase 2 with P2.1 rule baseline (#9).
 
 ### Spend: $0
+
+## 2026-12-29 (design changes)
+
+### Completed
+- Three design changes recorded here and in [docs/proposal.md](docs/proposal.md#design-changes-since-version-11). README status and CHANGELOG updated — Yash
+
+### Experiments & results
+- None. Nothing was built in this step. Tests: 93 passed; ruff clean.
+
+### Design changes
+- **The repository is public** (since 2026-12-18; the proposal said private).
+- **WSL instead of Docker:** Python runs in WSL Ubuntu, git on Windows.
+- **Streamlit replaces React** for the UI and the deployment.
+
+### Obstacles & fixes
+- Open decisions that follow from this: how the database runs without Docker, where Streamlit is deployed at no cost, and what replaces the frontend tests that assumed React.
+
+### Next week
+- Phase 2, starting with P2.1 rule baseline (#9).
+
+### Spend: $0
