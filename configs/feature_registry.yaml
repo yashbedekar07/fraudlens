@@ -1,0 +1,160 @@
+# Feature availability registry (P1.4, issue #7). Explained in docs/features.md.
+#
+# Every raw column and every derived feature is listed here. src/fraudlens/features/builder.py reads this
+# file and refuses to emit any field that is not `pre_event`.
+#
+# availability:
+#   pre_event       known when the transaction is scored
+#   post_event      produced by the transaction itself, so masked
+#   reference_rule  output of the simulator's own rule, so masked (reported only for comparison)
+#   label           the target, so masked
+# source:           where the value comes from; shown to the investigator as provenance
+# window:           `event` = this transaction only; {start, end} = steps relative to the current step,
+#                   both inclusive. `end` must be -1 or earlier, so the same step is never used.
+# inputs:           columns a derived feature is computed from; the builder passes it nothing else
+# model_feature:    true = may be a model column; false = pre_event, but only an ID or a time key
+# reveals_drain:    true = shows directly that a transaction empties the account; dropped from `without_drain`
+
+version: 1
+
+fields:
+  # --- raw PaySim columns: known before the decision
+  - name: step
+    kind: raw
+    availability: pre_event
+    source: "raw column step (hour of the simulation)"
+    window: event
+    model_feature: false       # split key; as a feature it would only tell the model the period
+  - name: type
+    kind: raw
+    availability: pre_event
+    source: "raw column type"
+    window: event
+    model_feature: true
+    categories: [CASH_IN, CASH_OUT, DEBIT, PAYMENT, TRANSFER]
+  - name: amount
+    kind: raw
+    availability: pre_event
+    source: "raw column amount"
+    window: event
+    model_feature: true
+  - name: nameOrig
+    kind: raw
+    availability: pre_event
+    source: "raw column nameOrig (origin account ID)"
+    window: event
+    model_feature: false       # ID: a model would memorise accounts
+  - name: oldbalanceOrg
+    kind: raw
+    availability: pre_event
+    source: "raw column oldbalanceOrg (origin balance before the transaction)"
+    window: event
+    model_feature: true
+    reveals_drain: true        # together with amount it gives the drain flag exactly
+  - name: nameDest
+    kind: raw
+    availability: pre_event
+    source: "raw column nameDest (destination account ID)"
+    window: event
+    model_feature: false       # ID: used only to look up the destination's history
+  - name: oldbalanceDest
+    kind: raw
+    availability: pre_event
+    source: "raw column oldbalanceDest (destination balance before the transaction)"
+    window: event
+    model_feature: true
+
+  # --- raw PaySim columns: masked
+  - name: newbalanceOrig
+    kind: raw
+    availability: post_event
+    source: "raw column newbalanceOrig (origin balance after the transaction)"
+    window: event
+    model_feature: false
+  - name: newbalanceDest
+    kind: raw
+    availability: post_event
+    source: "raw column newbalanceDest (destination balance after the transaction)"
+    window: event
+    model_feature: false
+  - name: isFlaggedFraud
+    kind: raw
+    availability: reference_rule
+    source: "raw column isFlaggedFraud (output of the simulator's own rule)"
+    window: event
+    model_feature: false
+  - name: isFraud
+    kind: raw
+    availability: label
+    source: "raw column isFraud (ground truth, known only after investigation)"
+    window: event
+    model_feature: false
+
+  # --- derived features: this transaction only
+  - name: log_amount
+    kind: derived
+    availability: pre_event
+    source: "ln(1 + amount)"
+    inputs: [amount]
+    window: event
+    model_feature: true
+  - name: amount_to_oldbalance_org
+    kind: derived
+    availability: pre_event
+    source: "amount / max(oldbalanceOrg, 1)"
+    inputs: [amount, oldbalanceOrg]
+    window: event
+    model_feature: true
+    reveals_drain: true
+  - name: hour_of_day
+    kind: derived
+    availability: pre_event
+    source: "step mod 24"
+    inputs: [step]
+    window: event
+    model_feature: true
+  - name: drains_account
+    kind: derived
+    availability: pre_event
+    source: "1 if amount > 0 and amount equals oldbalanceOrg (within 0.01), else 0"
+    inputs: [amount, oldbalanceOrg]
+    window: event
+    model_feature: true
+    reveals_drain: true
+
+  # --- derived features: destination history, strictly earlier steps
+  - name: dest_prior_txn_count_24h
+    kind: derived
+    availability: pre_event
+    source: "number of transactions to the same nameDest in the previous 24 steps (current step excluded)"
+    inputs: [step, nameDest]
+    window: {start: -24, end: -1}
+    model_feature: true
+  - name: dest_prior_amount_24h
+    kind: derived
+    availability: pre_event
+    source: "total amount sent to the same nameDest in the previous 24 steps (current step excluded)"
+    inputs: [step, nameDest, amount]
+    window: {start: -24, end: -1}
+    model_feature: true
+
+feature_sets:
+  with_drain:
+    - type
+    - amount
+    - log_amount
+    - oldbalanceOrg
+    - oldbalanceDest
+    - amount_to_oldbalance_org
+    - hour_of_day
+    - drains_account
+    - dest_prior_txn_count_24h
+    - dest_prior_amount_24h
+  without_drain:               # must not contain any field marked reveals_drain
+    - type
+    - amount
+    - log_amount
+    - oldbalanceDest
+    - hour_of_day
+    - dest_prior_txn_count_24h
+    - dest_prior_amount_24h

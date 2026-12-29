@@ -132,3 +132,27 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P1.4 feature registry and leakage-safe builder (#7), then P1.5 leakage tests (#8).
 
 ### Spend: $0
+
+## 2026-12-29 (P1.4)
+
+### Completed
+- P1.4 Feature registry and leakage-safe builder ([#7](https://github.com/yashbedekar07/fraudlens/issues/7), branch `feature/phase-1-data`): `configs/feature_registry.yaml` (all 11 raw columns and 6 derived features with availability, source and window), `src/fraudlens/features/builder.py` (refuses anything that is not `pre_event`, keeps the source text of every feature), `docs/features.md` — Yash
+
+### Experiments & results
+- Two feature sets on all 6,362,620 rows: `with_drain` (10 features) and `without_drain` (7).
+- Destination history (previous 24 steps) covers 55.7% of TRANSFER + CASH_OUT rows overall, but it falls by period: train 59.4%, calibration 31.2%, test 4.7%, later 3.0%. Checked against a separate brute-force calculation on 2,500 real rows: 0 mismatches.
+- Origin history in the same window would cover 0.02% of rows.
+- The drain flag is 1 for 8,018 of 8,213 frauds (97.6%) and 1 of 2,762,196 legitimate TRANSFER/CASH_OUT rows. The EDA's 97.8% also counts 16 zero-amount frauds, which the feature does not.
+
+### Design changes
+- `without_drain` also leaves out `oldbalanceOrg`, because amount and origin balance together give the drain flag exactly.
+- Origin history and the TRANSFER-then-CASH_OUT feature are left out (almost no coverage, and none).
+- Amounts are added up in whole cents, so results are exact and do not depend on later rows through float rounding.
+
+### Obstacles & fixes
+- Open for Phase 2: the drop in history coverage after step 400 may cause false alarms in test. "Destination seen in any earlier step" stays at 82-85% in every period and is the candidate replacement.
+
+### Next week
+- P1.5 leakage tests (#8).
+
+### Spend: $0
