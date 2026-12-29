@@ -156,3 +156,23 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P1.5 leakage tests (#8).
 
 ### Spend: $0
+
+## 2026-12-29 (P1.5)
+
+### Completed
+- P1.5 Leakage tests in CI ([#8](https://github.com/yashbedekar07/fraudlens/issues/8), branch `feature/phase-1-data`): `tests/test_leakage.py` with column tests, a Hypothesis property test for the history features and a period test; `hypothesis` added to `requirements-dev.txt` — Yash
+
+### Experiments & results
+- Tests in WSL: 93 passed, 0 skipped; ruff clean.
+- A temporary copy of the code was broken in five ways (current step counted, later steps counted, masked fields allowed, label added to the model columns, overlapping periods). The leakage tests failed for all five and passed on the unchanged copy. The copy was deleted.
+
+### Design changes
+- None. CI still uses only synthetic data: the fixture and rows made up inside the tests.
+
+### Obstacles & fixes
+- Open for P2.5: the calibrator does not exist yet, so "the calibrator never sees test rows" is only covered by the check that periods share no step.
+
+### Next week
+- Phase 1 pull request, then Phase 2 with P2.1 rule baseline (#9).
+
+### Spend: $0

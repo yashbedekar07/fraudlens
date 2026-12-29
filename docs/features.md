@@ -89,3 +89,23 @@ from fraudlens.features.builder import build_periods
 parts = build_periods(df, "without_drain")  # df = the full timeline, not one period
 parts["train"].X, parts["train"].provenance, parts["train"].evidence(0)
 ```
+
+## Leakage tests (P1.5)
+
+`tests/test_leakage.py` runs in CI on synthetic data only and checks three things:
+
+1. **Columns.** Both feature sets contain only `pre_event` fields. A request for a masked field always fails, and changing or removing the masked columns changes no feature.
+2. **Time.** A Hypothesis property test makes up small transaction tables, changes everything from step *s* onwards, and checks that the history features at step *s* stay exactly the same (300 random cases per run).
+3. **Periods.** No step appears in two periods, and the periods are in time order.
+
+To check that the tests work, a temporary copy of the code was broken on purpose on 2026-12-29. Every change was caught:
+
+| deliberate mistake | caught by |
+|---|---|
+| history counts the current step | time |
+| history counts later steps | time |
+| masked fields are no longer refused | columns |
+| `isFraud` is added to the model columns | columns |
+| each period also gets the first step of the next one | periods |
+
+There is no score calibrator yet (P2.5). When it is built, it needs its own check that it never receives test rows; until then the period test covers this.

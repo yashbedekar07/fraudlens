@@ -2,6 +2,7 @@
 -r requirements.txt
 -e .
 pytest-cov
+hypothesis       # property tests for leakage (tests/test_leakage.py)
 pre-commit
 detect-secrets
 ipykernel        # run notebooks/ in VS Code or Jupyter (pip install jupyterlab for the browser UI)
