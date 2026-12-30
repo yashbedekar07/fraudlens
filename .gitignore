@@ -35,6 +35,12 @@ data/processed/
 !tests/fixtures/*.csv
 *.parquet
 
+# --- Local database and demo passwords (never commit) ---
+*.db
+*.db-*
+*.sqlite*
+demo_users*
+
 # --- Model artefacts ---
 artifacts/
 

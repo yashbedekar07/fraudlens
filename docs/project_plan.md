@@ -185,8 +185,8 @@ fraudlens/
 `.env.example` (no secrets):
 
 ```
-DATABASE_URL=postgresql+psycopg://fraudlens:fraudlens@db:5432/fraudlens
-JWT_SECRET=change-me
+FRAUDLENS_DATABASE_URL=         # empty = SQLite file in the home folder
+FRAUDLENS_ID_SECRET=            # key for the account ID hash; `make seed-demo` creates one
 LLM_PROVIDER=ollama             # or: none (template fallback only), groq (optional free plan, no payment method)
 LLM_MODEL=qwen3:4b              # small open-weight model with tool calling; confirm at P2.9
 OLLAMA_BASE_URL=http://ollama:11434
@@ -358,32 +358,36 @@ Release notes include the changelog and the reproducible run: `make data && make
 
 ## 8. Phase 3 — Backend, investigator UI, workflow, assistant → **v0.2** (Weeks 6–8, 11–31 Jan)
 
+> **Design changes, 2026-12-30** (reasons and downsides in [proposal.md](proposal.md#design-changes-since-version-11)): SQLite instead of PostgreSQL in Docker, with code that stays portable to PostgreSQL; a Python service layer called by Streamlit instead of FastAPI and JWT; Streamlit's `AppTest` instead of Playwright; no `docker compose`. The steps below are updated. Later sections that still mention the old tools mean the new ones.
+>
+> Phase 3 is built in two parts: **3A backend** (P3.1 to P3.4, P3.8, the seeding of P3.9 and the backend part of P3.10) and **3B screens and assistant** (P3.5 to P3.7 and the rest).
+
 ### P3.1 Database schema & migrations — *Owner: Pankaj · Reviewer: Yash*
 
-SQLAlchemy + Alembic, PostgreSQL in Docker (SQLite for tests). Tables:
+SQLAlchemy + Alembic, SQLite with foreign keys switched on (portable to PostgreSQL). Tables:
 
 `users(role)`, `import_batches`, `transactions` (pseudonymised IDs), `features` (values + provenance), `model_versions`, `scores` (raw, calibrated, model_version), `explanations` (per case × model_version, stored as shown), `policies` (versioned), `cases` (status, assignee, policy_version, `row_version` for optimistic locking), `decisions` (**append-only**), `assistant_transcripts`, `audit_log` (**append-only**).
 
-Append-only: no UPDATE/DELETE grants for the app DB user on `decisions` and `audit_log`, plus a trigger that raises on update/delete. Corrections are new rows referencing the old one.
+Append-only: triggers on `decisions` and `audit_log` that raise on update/delete (SQLite has no grants; add them for PostgreSQL online). Corrections are new rows referencing the old one.
 
 ### P3.2 Import & validation (FR-1) — *Owner: Pankaj · ★ validation rules by Yash*
 
-`POST /imports`: schema, types, ranges (amount ≥ 0, known `type`, step range), duplicate detection; per-row rejection report; **atomic** commit (all or nothing); import history page. Pseudonymise `nameOrig`/`nameDest` with a salted hash on import.
+Import service: schema, types, ranges (amount ≥ 0, known `type`, step range), duplicate detection; per-row rejection report; **atomic** commit (all or nothing); import history page. Pseudonymise `nameOrig`/`nameDest` with a keyed hash (HMAC) on import. The secret is in `.env`.
 
 ### P3.3 ★ Scoring & explanation services — *Scoring: Pankaj · Explanations endpoint: Yash*
 
-On commit, score every transaction with **every active model version** (rule, LR, LightGBM); store raw + calibrated score and explanation (top features, contribution, value, provenance, model version, feature-set hash, timestamp). Nothing is recomputed silently at view time.
+On commit, score every transaction with **every registered model** (both rules, LR and LightGBM with both feature sets); store raw + calibrated score and explanation (top features, contribution, value, provenance, model version, feature-set hash, timestamp). Nothing is recomputed silently at view time.
 
 ### P3.4 Auth, RBAC, redaction (NFR-6) — *Owner: Pankaj · Reviewer: Abhinav*
 
-- JWT login; seeded demo users: `investigator1`, `investigator2`, `supervisor`, `analyst`, `auditor`.
-- RBAC enforced in API dependencies (not just hidden UI): investigators see the unassigned queue and **their own** cases only; supervisors see all; analyst sees import/models/monitoring, no decisions; auditor read-only.
+- Login with hashed passwords (no JWT, there is no API); seeded demo users: `investigator1`, `investigator2`, `supervisor`, `analyst`, `auditor`.
+- RBAC enforced inside every service function (not just hidden UI): investigators see the unassigned queue and **their own** cases only; supervisors see all; analyst sees import/models/monitoring, no decisions; auditor read-only.
 - Logging filter that redacts `C\d+`/`M\d+` account IDs, emails, tokens; unit test that greps captured logs.
-- Integration test: full role × endpoint matrix.
+- Integration test: full role × service function matrix.
 
 ### P3.5 Investigator UI: queue, search/filter, case page (FR-3, FR-8) — *Owner: Abhinav · Reviewer: Pankaj*
 
-React + Vite + TS. Pages: **Login → Queue** (risk-ranked, filters by type, amount band, score band, status, model, period; search by case ID; "assign to me"; supervisor assignment) → **Case** (transaction context, destination past-only history, status timeline). Persistent "SIMULATED RISK ESTIMATE — not an allegation" banner on every page. Fallback if behind schedule: Streamlit (decide by end of Week 6, record the decision).
+Streamlit. Pages: **Login → Queue** (risk-ranked, filters by type, amount band, score band, status, model, period; search by case ID; "assign to me"; supervisor assignment) → **Case** (transaction context, destination past-only history, status timeline). Persistent "SIMULATED RISK ESTIMATE — not an allegation" banner on every page.
 
 ### P3.6 Evidence panel & model comparison (FR-4, FR-10, FR-11) — *Owner: Abhinav · ★ data contract by Yash*
 
@@ -400,26 +404,23 @@ Top available features with value, contribution bar, and **provenance** (from th
 
 ### P3.8 Decisions, reason codes, escalation (FR-6, FR-12) — *Owner: Pankaj (API) + Abhinav (UI)*
 
-Statuses `New → In review → Cleared | Escalated → Confirmed suspicious (simulated) | Returned`. Reason-code taxonomy from proposal §6.7. Each decision stores author, time, model version, policy version, explanation ID, transcript ID, note. Supervisor escalation queue. Optimistic locking with `row_version` (409 on conflict). Feedback history visible on the case.
+Statuses `New → In review → Cleared | Escalated → Confirmed suspicious (simulated) | Returned`. Reason-code taxonomy from proposal §6.7, without "rapid transfer-then-cash-out": PaySim has no such chain between accounts. Each decision stores author, time, model version, policy version, explanation ID, transcript ID, note. Supervisor escalation queue. Optimistic locking with `row_version` (conflict error for the second person). Feedback history visible on the case.
 
-### P3.9 Docker Compose, seed data and demo script — *Owner: Pankaj · Reviewer: Abhinav*
+### P3.9 Seed data and demo script — *Owner: Pankaj · Reviewer: Abhinav*
 
 ```bash
-cp .env.example .env
-docker compose up --build        # db, api, web, ollama (model pulled on first start)
-make seed-demo                   # users, fixture import, trained models, default policy
-open http://localhost:5173
+make seed-demo                   # .env with a new secret, database, users, demo models, synthetic batch, default policy
 ```
 
 `docs/demo.md`: the scripted walk-through (import → triage → decision → escalation → supervisor review → threshold change → error recovery).
 
 ### P3.10 Journey tests J1–J4 started — *Owners: J1 Pankaj, J2 Abhinav, J3 Pankaj, J4 Yash (★)*
 
-Playwright in `tests/journeys/`, seeded fixture data, expected outcomes from the proposal §8.
+`AppTest` and service-layer tests, seeded fixture data, expected outcomes from the proposal §8.
 
 ### P3.11 Teach-back 1 (end of Week 7) and tag **v0.2 — integrated workflow** (Sun 31 Jan) — *Owner: Pankaj*
 
-v0.2 requires: `docker compose up` + `make seed-demo` works on a clean machine of a member who did not write the setup; J1–J4 pass; changelog; release notes with the demo command.
+v0.2 requires: `make seed-demo` and the app start command work on a clean machine of a member who did not write the setup; J1–J4 pass; changelog; release notes with the demo command.
 
 ---
 
@@ -517,7 +518,7 @@ Slides: problem → users → architecture → leakage control → models vs bas
 If presentations turn out to be sooner, keep the order and cut in this sequence:
 
 1. Drop extensions (similar cases, counterfactuals, retraining, PDF export).
-2. Use Streamlit instead of React for the UI (keep the FastAPI backend so RBAC and audit stay real).
+2. Use Streamlit instead of React for the UI (done on 2026-12-29; RBAC and audit are in the service layer).
 3. Merge Phases 4 and 5 into one week; run the red-team suite only on the guardrail path.
 4. Run usability sessions in the same week as hardening, with 3 participants minimum.
 5. Never cut: proposal-first commit, weekly PROGRESS.md, leakage control, baseline + 2 models, 3-capacity cost evaluation, 20 hard cases, five tested journeys incl. failure/recovery, model card, the three tags.
@@ -562,7 +563,7 @@ Tick each when the linked issue is closed and the evidence exists in the repo.
 
 | ✓ | Requirement | Step(s) | Evidence |
 |---|---|---|---|
-| ☐ | Import historical synthetic transactions | P1.1, P3.2 | `POST /imports`, J1 |
+| ☐ | Import historical synthetic transactions | P1.1, P3.2 | import service, J1 |
 | ☐ | Train classifier + simple baseline | P2.1–P2.3 | registry, evaluation report |
 | ☐ | Rank cases by risk, inspect context | P3.3, P3.5 | queue + case page, J2 |
 | ☐ | Feature contributions + calculated values | P1.4, P3.3, P3.6 | evidence panel |
@@ -592,7 +593,7 @@ Tick each when the linked issue is closed and the evidence exists in the repo.
 | ☐ | Redaction of identifiers in logs | P3.2, P3.4 | pseudonymisation + log test |
 | ☐ | Label outputs as simulated; describe false positives; calibrate shown risks | P2.5, P3.6 | reliability plots, FP note |
 | ☐ | CPU-friendly tabular models | P2.2, P2.3, P2.7 | timings in report |
-| ☐ | Reproducible local startup | P3.9 | `docker compose up` on clean machine |
+| ☐ | Reproducible local startup | P3.9 | `make seed-demo` on clean machine |
 | ☐ | Sample config without secrets | P0.3 | `.env.example`, detect-secrets |
 | ☐ | Automated core-component tests | P0.4, P1.5, P3.4, P3.10 | CI |
 | ☐ | Documented API cost / compute budget | P2.7, P2.9 | `zero_cost_budget.md`, PROGRESS "Spend: $0" |
@@ -640,7 +641,7 @@ Tick each when the linked issue is closed and the evidence exists in the repo.
 
 **v0.1 (feasibility and baseline)** — `make data && make evaluate` reproduces: rule baseline, LR, LightGBM, calibrated; metrics at 3 capacities × 2 cost assumptions with intervals; leakage experiment; class balance per period; leakage CI tests green; evaluation report draft; changelog; ≥ 4 dated PROGRESS entries.
 
-**v0.2 (integrated end-to-end workflow)** — clean-machine `docker compose up && make seed-demo`; import → queue → case → evidence → assistant (with fallback) → decision → escalation → supervisor review works; RBAC + append-only + redaction tests green; J1–J4 pass; teach-back 1 recorded; changelog + demo command.
+**v0.2 (integrated end-to-end workflow)** — clean-machine `make seed-demo` and app start; import → queue → case → evidence → assistant (with fallback) → decision → escalation → supervisor review works; RBAC + append-only + redaction tests green; J1–J4 pass; teach-back 1 recorded; changelog + demo command.
 
 **v1.0 (tested product and final evidence)** — all of the above plus supervisor console, monitoring, J5–J6 green (all journeys in CI), red-team and fidelity results, 20-case review, subgroup/failure analysis, model card, usability report with ≥ 1 improvement, final README with metrics, limitations, roadmap, zero-cost statement and demo video; release notes with reproducible test run; teach-back 2 done.
 

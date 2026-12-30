@@ -1,6 +1,6 @@
 # FraudLens developer commands for Windows (same targets as the Makefile).
-# Usage: .\make.ps1 setup | test | lint | data | split | evaluate | fixture
-param([ValidateSet("help", "setup", "test", "lint", "data", "split", "evaluate", "fixture")][string]$Target = "help")
+# Usage: .\make.ps1 setup | test | lint | data | split | evaluate | fixture | seed-demo | seed-demo-real [-Reset]
+param([ValidateSet("help", "setup", "test", "lint", "data", "split", "evaluate", "fixture", "seed-demo", "seed-demo-real")][string]$Target = "help", [switch]$Reset)
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -9,6 +9,13 @@ $Py = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 function Invoke-Step([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+function Invoke-WslMake([string]$MakeTarget) {
+    # Runs in WSL, because Windows can block the Parquet DLL. WSL starts in the current folder.
+    # Other distribution: $env:FRAUDLENS_WSL_DISTRO = "Ubuntu-24.04"
+    $Distro = if ($env:FRAUDLENS_WSL_DISTRO) { $env:FRAUDLENS_WSL_DISTRO } else { "Ubuntu" }
+    Invoke-Step "wsl.exe" @("-d", $Distro, "-e", "bash", "-c", "source ~/.venvs/fraudlens/bin/activate && make $MakeTarget")
 }
 
 switch ($Target) {
@@ -20,6 +27,8 @@ switch ($Target) {
         "split    - split data/processed/paysim.parquet by step into train/calibration/test/later (configs/splits.yaml)"
         "evaluate - train, calibrate and test the frozen models in WSL, write docs/evaluation_report.md"
         "fixture  - regenerate tests/fixtures/paysim_fixture.csv (no Kaggle needed)"
+        "seed-demo      - demo database with synthetic data and demo models, in WSL (-Reset to start again)"
+        "seed-demo-real - the same with one day of real later-period rows; needs PaySim and evaluate"
     }
     "setup" {
         Invoke-Step "python" @("-m", "venv", ".venv")
@@ -36,11 +45,8 @@ switch ($Target) {
         Invoke-Step $Py @("scripts/convert_parquet.py")
     }
     "split" { Invoke-Step $Py @("-m", "fraudlens.data.split") }
-    "evaluate" {
-        # Runs in WSL, because Windows can block the Parquet DLL. WSL starts in the current folder.
-        # Other distribution: $env:FRAUDLENS_WSL_DISTRO = "Ubuntu-24.04"
-        $Distro = if ($env:FRAUDLENS_WSL_DISTRO) { $env:FRAUDLENS_WSL_DISTRO } else { "Ubuntu" }
-        Invoke-Step "wsl.exe" @("-d", $Distro, "-e", "bash", "-c", "source ~/.venvs/fraudlens/bin/activate && make evaluate")
-    }
+    "evaluate" { Invoke-WslMake "evaluate" }
+    "seed-demo" { Invoke-WslMake $(if ($Reset) { "seed-demo RESET=1" } else { "seed-demo" }) }
+    "seed-demo-real" { Invoke-WslMake $(if ($Reset) { "seed-demo-real RESET=1" } else { "seed-demo-real" }) }
     "fixture" { Invoke-Step $Py @("scripts/make_fixture.py") }
 }

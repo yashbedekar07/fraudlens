@@ -13,7 +13,7 @@ FraudLens is a case-investigation workbench for small fraud-operations teams. It
 
 ## Status
 
-**Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Next is Phase 3: database, API and review workflow. Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+**Phase 3A: backend** is complete: database, import, scoring, login and roles, decisions and demo data. There are no screens yet; they are Phase 3B, together with the assistant. **Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quickstart (Windows)
 
@@ -75,12 +75,32 @@ The trained models go to `artifacts/registry/`, which git ignores.
 
 The PaySim data is not in the repository; see [data/README.md](data/README.md).
 
+## Demo data
+
+In Ubuntu:
+
+```bash
+make seed-demo
+```
+
+From PowerShell: `.\make.ps1 seed-demo`. This needs no PaySim data. It creates `.env` with a random key, a database with five demo users, small **demo models** trained on synthetic data, and a synthetic batch with cases to review. The demo models only make the app usable; their scores say nothing about the real models. The passwords are random and are in `demo_users.txt`, which git ignores.
+
+If a database already exists, nothing is changed. `make seed-demo RESET=1` (or `.\make.ps1 seed-demo -Reset`) starts again and renames the old database.
+
+With PaySim and the models from `make evaluate`, `make seed-demo-real` loads one day of the real later period instead.
+
+## Database
+
+The app uses SQLite through SQLAlchemy, so there is no database server to install. The file is `~/.local/share/fraudlens/fraudlens.db` in your WSL home folder, outside the repository. **Do not move it to `/mnt/c` or `/mnt/d`:** we measured large inserts 10 to 30 times slower there, and opening and reading about 200 times slower. To use another place, set `FRAUDLENS_DATABASE_URL` in `.env` (see [.env.example](.env.example)).
+
+Decisions, the audit log and all scores are append-only: database triggers reject every change or deletion.
+
 ## Repository layout
 
 ```
-src/fraudlens/   Python package: data, features, models, eval, api, llm
+src/fraudlens/   Python package: data, features, models, eval, db, ingest, scoring, services, demo, llm
 configs/         split, feature registry, frozen model choices, costs
-scripts/         data conversion, model selection, evaluation, LLM benchmark
+scripts/         data conversion, model selection, evaluation, demo data, LLM benchmark
 tests/           pytest suite (CI uses synthetic data only)
 data/            download instructions; raw data is git-ignored
 docs/            proposal and project documents

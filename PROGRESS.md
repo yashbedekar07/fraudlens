@@ -392,3 +392,152 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Merge Phase 2, run the local AI benchmark on three laptops (#17), publish v0.1 on 2027-01-10, start P3.1.
 
 ### Spend: $0
+
+## 2026-12-30 (Phase 3A: design changes)
+
+### Completed
+- Design changes for Phase 3 recorded in `docs/proposal.md` and `docs/project_plan.md`, with reason and downside of each (branch `feature/phase-3a-backend`) — Yash
+
+### Design changes
+- SQLite instead of PostgreSQL in Docker. Downside: one writer at a time and no grants, so append-only rests on triggers. The code stays portable to PostgreSQL.
+- A Python service layer called by Streamlit instead of FastAPI and JWT. Downside: other programs cannot use the backend, and every function must check permissions itself.
+- Streamlit's `AppTest` instead of Playwright. Downside: no real browser, so layout must be checked by hand.
+- No `docker compose`. Downside: each laptop needs the WSL setup.
+
+### Experiments & results
+- SQLite on `/mnt/d` against the WSL home folder: 500,000 inserted rows took 3 to 10 seconds against 0.3 seconds; 300 times open and read took 2.6 seconds against 0.01. The database file will be in the home folder.
+- Tests in WSL: 242 passed, 0 skipped; ruff clean.
+
+### Next week
+- P3.1 database.
+
+### Spend: $0
+
+## 2026-12-30 (P3.1 database)
+
+### Completed
+- P3.1 `src/fraudlens/db/`: the 12 planned tables plus `known_destinations` and `app_state`, the first Alembic migration, foreign keys on, `.env.example` — Yash
+- `decisions` and `audit_log` are append-only through triggers, tested with raw SQL. The same triggers protect imports, transactions, features, model versions, scores, explanations, policies and transcripts, because they explain past decisions.
+
+### Design changes
+- `fraudlens.api` is now `fraudlens.services` (no FastAPI). `fastapi` and `uvicorn` removed from the requirements; `sqlalchemy`, `alembic` and `python-dotenv` added.
+- The database file is in the WSL home folder, not on `/mnt/d` (much slower there).
+
+### Obstacles & fixes
+- SQLite's `INSERT OR REPLACE` deletes the old row without the delete trigger. An extra trigger rejects it, and a test covers it.
+- PostgreSQL: the migration is written for it and its SQL is generated in a test, but it has not run on a real PostgreSQL server.
+
+### Next week
+- P3.2 import and validation.
+
+### Spend: $0
+
+## 2026-12-30 (P3.2 import and validation)
+
+### Completed
+- P3.2 `src/fraudlens/ingest/`: file checks with every bad row and all its reasons, all-or-nothing saving, keyed hashes for account IDs, destination history — Yash
+
+### Experiments & results
+- No row of the real PaySim data is a duplicate in the seven columns we keep, and 16 rows have amount 0. So the duplicate rule and `amount >= 0` reject no real row.
+- Destination history for steps 1 to 600: 6,259,047 rows give 2,676,208 hashed destinations, 120 MB, loaded once in 25 seconds.
+
+### Design changes
+- Reports never repeat a value from the file, because a shifted column could contain an account ID.
+- `isFraud`, `isFlaggedFraud`, `newbalanceOrig` and `newbalanceDest` are dropped without being read, and the report says so.
+- The database remembers a check value of the hash key. Another key is refused, otherwise every account would get a second hash.
+- Files with a gap before them, or older than what is loaded, are accepted with a warning. Saved scores never change afterwards.
+
+### Next week
+- P3.3 scoring and explanations.
+
+### Spend: $0
+
+## 2026-12-30 (P3.3 scoring and explanations)
+
+### Completed
+- P3.3 `src/fraudlens/scoring/`: models only through the registry with its hash check, stored features, scores and explanations for all six models, versioned policies and the review queue — Yash
+- `scripts/check_app_scores.py` compares the app with the offline pipeline on real rows. It reads no labels and calculates no quality metric.
+- Small demo models trained on the synthetic fixture (`src/fraudlens/demo/`), marked `demo-` and kept in their own folder.
+
+### Experiments & results
+- 100,000 real rows from the start of the test period: all nine features, all raw scores and all estimates are exactly equal to the offline pipeline. Base plus contributions equals the raw score within 0.00000003.
+- Import plus scoring of these 100,000 rows with six models: 46.7 seconds (target: under 2 minutes). The database grows by 447 MB, mostly explanations.
+
+### Design changes
+- The app uses the offline feature builder and model classes themselves, so there is no second implementation.
+- An import and its scores are one database transaction.
+- If a day arrives in several files, each file opens only the cases left for the hours covered so far. The cases can then differ from ranking the whole day at once; with whole days they are the same as in the evaluation report.
+- A new model version scores all saved transactions from the saved features before a policy can use it.
+
+### Next week
+- P3.4 login, roles and redaction.
+
+### Spend: $0
+
+## 2026-12-30 (P3.4 login, roles and redaction)
+
+### Completed
+- P3.4 `src/fraudlens/services/`: login with scrypt password hashes (Python standard library), a role check inside every service function, an audit log of all changes and refused calls, and `src/fraudlens/redaction.py` for logs — Yash
+- Tests: every role against every service function, with the expected permissions written out by hand. A test fails if a public function has no permission check.
+
+### Design changes
+- The role is read from the database on every call, so a deactivated user or a wrong role from a screen is refused at once.
+- The analyst may open cases read-only, because journey J5 (compare models) needs it.
+- An investigator gets the same answer for a case of someone else and for a case that does not exist.
+- A failed login does not save the typed username, because people sometimes type a password there.
+- Redaction works on the finished log line, so tracebacks and logs of libraries are covered. It also removes the hashed account IDs.
+
+### Known limits
+- During a large import other users can read, but their decisions wait until it is finished (about 50 seconds for 100,000 rows), because SQLite has one writer at a time.
+- No limit on login attempts yet. It is needed before an online version.
+
+### Next week
+- P3.8 decisions and escalation.
+
+### Spend: $0
+
+## 2026-12-30 (P3.8 decisions and escalation)
+
+### Completed
+- P3.8 `src/fraudlens/services/decisions.py`: take, assign, clear, escalate, confirm, return and correct, with six reason codes, a history per case and conflict detection — Yash
+
+### Experiments & results
+- Two people acting on the same case at the same moment, over two database connections, 20 rounds: each time one change was saved, the other person got a conflict error, and no decision was lost or saved twice.
+
+### Design changes
+- Reason code "rapid transfer-then-cash-out" is left out: PaySim has no such chain between accounts.
+- A note is required to escalate and to return a case, so the next person knows why.
+- A correction can change the reason and the note of one's own decision, but not the status.
+- A decision stores the explanation that was on the screen. It fixes the model version.
+
+### Open question
+- "Returned" is a final status, as planned. If the investigator should work on a returned case again, the workflow needs one more step, "Returned -> In review".
+
+### Next week
+- P3.9 seed data and the backend journeys of P3.10.
+
+### Spend: $0
+
+## 2026-12-30 (P3.9 demo data and P3.10 backend journeys)
+
+### Completed
+- `make seed-demo` and `make seed-demo-real` (also in `make.ps1`): key, database, five users with random passwords, models, default policy (LightGBM `without_drain`, 500 reviews per day) and one imported batch — Yash
+- Backend tests for journeys J1 and J3, and for the malformed file and the decision conflict of J6 (`tests/test_journeys.py`). The screens and the assistant part of J6 follow in Phase 3B.
+
+### Experiments & results
+- `make seed-demo` works in a clean copy of the repository without PaySim, through `make` and through `make.ps1`: 3,086 synthetic rows, 1,000 cases, 4 seconds, 7 MB.
+- `make seed-demo-real`, tested in a temporary folder: the 13,885 real rows of steps 601 to 624, 500 cases, 35 seconds, 151 MB (120 MB of it is the destination history).
+
+### Design changes
+- The database is built in a new file and moved into place at the end, so an interrupted run leaves nothing half finished. A reset renames the old database instead of deleting it.
+
+### Obstacles & fixes
+- In the first demo batch 920 of 1,000 cases were payments: in the synthetic data only payments and frauds go to accounts with balance 0, and the demo model learned that. The batch now has few payments, and 83% of the cases are TRANSFER or CASH_OUT.
+
+### Known limits
+- The demo models were trained on 5,000 synthetic rows and are not evaluated. Do not use their scores in results.
+
+### Next week
+- Phase 3B: Streamlit screens (P3.5, P3.6) and the assistant (P3.7).
+
+### Spend: $0
