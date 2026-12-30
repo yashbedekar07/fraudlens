@@ -13,3 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Repository skeleton: `src/fraudlens` package, `pyproject.toml`, requirements, `Makefile` and `make.ps1`, smoke test, `data/README.md`.
 - Synthetic PaySim fixture generator and Parquet conversion scripts.
 - README, PROGRESS and CHANGELOG.
+- PaySim download, checksums and EDA report (`docs/eda.md`).
+- Temporal split by step (`configs/splits.yaml`, `docs/split.md`).
+- Feature registry and leakage-safe builder (`configs/feature_registry.yaml`, `docs/features.md`).
+- Leakage tests, including a Hypothesis property test.
+- WSL setup steps in the README.
+
+### Changed
+- Design: public repository, WSL instead of Docker, Streamlit instead of React (see `docs/proposal.md`).

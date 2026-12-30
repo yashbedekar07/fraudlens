@@ -2,7 +2,7 @@
 
 > **Simulated system: synthetic PaySim data, no real people.** Every score FraudLens shows is a *simulated risk estimate*, not an allegation. No real financial action is ever taken.
 
-FraudLens is a case-investigation workbench for small fraud-operations teams. It trains leakage-safe risk models (a rule baseline and two machine-learning models) on the synthetic PaySim dataset and ranks transactions into a review queue. For each case it shows the features, their contributions and where each value came from. A local LLM assistant can summarise *why* a case was flagged, using only that evidence. Human decisions and reason codes are recorded in an auditable history. The whole stack is free: open-source libraries, a local Ollama model and Docker. See [docs/proposal.md](docs/proposal.md) for the full proposal.
+FraudLens is a case-investigation workbench for small fraud-operations teams. It trains leakage-safe risk models (a rule baseline and two machine-learning models) on the synthetic PaySim dataset and ranks transactions into a review queue. For each case it shows the features, their contributions and where each value came from. A local LLM assistant can summarise *why* a case was flagged, using only that evidence. Human decisions and reason codes are recorded in an auditable history. The whole stack is free: open-source libraries and a local Ollama model. See [docs/proposal.md](docs/proposal.md) for the full proposal.
 
 ## Intended users
 
@@ -13,7 +13,7 @@ FraudLens is a case-investigation workbench for small fraud-operations teams. It
 
 ## Status
 
-**Phase 0: setup** (repository, proposal, skeleton, CI, backlog). Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+**Phase 1: data and leakage control** is complete: data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Next is Phase 2: baseline, models and evaluation. Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quickstart (Windows)
 
@@ -26,6 +26,36 @@ Needs Python 3.11+.
 ```
 
 On macOS/Linux use `make setup`, `make test` and `make lint`.
+
+## Setup with WSL (recommended on Windows for the data steps)
+
+Windows can block the pyarrow and DuckDB DLLs, and then Parquet files cannot be read or written. WSL avoids this without changing any Windows security setting. Run Python in Ubuntu and keep using git from Windows.
+
+1. In PowerShell, check that Ubuntu runs on WSL version 2:
+
+   ```powershell
+   wsl -l -v
+   ```
+
+2. In Ubuntu, create the virtual environment in your Linux home folder (once). Quote the path, because it may contain spaces:
+
+   ```bash
+   sudo apt update && sudo apt install -y python3-venv make
+   cd "/mnt/d/path to/fraudlens"
+   python3 -m venv ~/.venvs/fraudlens
+   source ~/.venvs/fraudlens/bin/activate
+   python -m pip install -r requirements-dev.txt
+   python -c "import pyarrow.parquet; print('Parquet OK')"
+   ```
+
+3. In each new Ubuntu terminal, `cd` to the repo, activate the environment and pass `PY=python` to make:
+
+   ```bash
+   source ~/.venvs/fraudlens/bin/activate
+   make test PY=python
+   make lint PY=python
+   make split PY=python    # needs data/processed/paysim.parquet, see data/README.md
+   ```
 
 The PaySim data is not in the repository; see [data/README.md](data/README.md).
 

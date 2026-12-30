@@ -111,3 +111,89 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Run `make split` where Parquet loads (CI image or Docker), then P1.4 feature registry and leakage-safe builder (#7).
 
 ### Spend: $0
+
+## 2026-12-29 (P1.3, Parquet files)
+
+### Completed
+- P1.3 finished ([#6](https://github.com/yashbedekar07/fraudlens/issues/6), branch `feature/phase-1-data`): the four files `data/processed/{train,calibration,test,later}.parquet` are written (git-ignored, never committed). README has WSL setup steps — Yash
+
+### Experiments & results
+- Recounted from the written files: train 5,787,030 rows / 4,477 fraud, calibration 274,777 / 1,084, test 197,240 / 1,052, later 103,573 / 1,600. They add up to the full file (6,362,620 / 8,213) and match the 2026-12-26 numbers.
+- `docs/eda.md` regenerated with `scripts/eda_report.py`: no difference, so the hand edit of 2026-12-26 was correct. The figures show the same content; only the PNG encoding changed with the matplotlib version, so the committed figures stay.
+- Tests in WSL: 46 passed, 0 skipped (the 3 Parquet tests now run); ruff clean.
+
+### Design changes
+- Python now runs in WSL Ubuntu, git stays on Windows.
+
+### Obstacles & fixes
+- Windows blocks pyarrow's Parquet DLL. WSL 2 runs the Linux build of pyarrow, so no Windows security setting was changed. Ubuntu needed the `python3-venv` package first.
+
+### Next week
+- P1.4 feature registry and leakage-safe builder (#7), then P1.5 leakage tests (#8).
+
+### Spend: $0
+
+## 2026-12-29 (P1.4)
+
+### Completed
+- P1.4 Feature registry and leakage-safe builder ([#7](https://github.com/yashbedekar07/fraudlens/issues/7), branch `feature/phase-1-data`): `configs/feature_registry.yaml` (all 11 raw columns and 6 derived features with availability, source and window), `src/fraudlens/features/builder.py` (refuses anything that is not `pre_event`, keeps the source text of every feature), `docs/features.md` — Yash
+
+### Experiments & results
+- Two feature sets on all 6,362,620 rows: `with_drain` (10 features) and `without_drain` (7).
+- Destination history (previous 24 steps) covers 55.7% of TRANSFER + CASH_OUT rows overall, but it falls by period: train 59.4%, calibration 31.2%, test 4.7%, later 3.0%. Checked against a separate brute-force calculation on 2,500 real rows: 0 mismatches.
+- Origin history in the same window would cover 0.02% of rows.
+- The drain flag is 1 for 8,018 of 8,213 frauds (97.6%) and 1 of 2,762,196 legitimate TRANSFER/CASH_OUT rows. The EDA's 97.8% also counts 16 zero-amount frauds, which the feature does not.
+
+### Design changes
+- `without_drain` also leaves out `oldbalanceOrg`, because amount and origin balance together give the drain flag exactly.
+- Origin history and the TRANSFER-then-CASH_OUT feature are left out (almost no coverage, and none).
+- Amounts are added up in whole cents, so results are exact and do not depend on later rows through float rounding.
+
+### Obstacles & fixes
+- Open for Phase 2: the drop in history coverage after step 400 may cause false alarms in test. "Destination seen in any earlier step" stays at 82-85% in every period and is the candidate replacement.
+
+### Next week
+- P1.5 leakage tests (#8).
+
+### Spend: $0
+
+## 2026-12-29 (P1.5)
+
+### Completed
+- P1.5 Leakage tests in CI ([#8](https://github.com/yashbedekar07/fraudlens/issues/8), branch `feature/phase-1-data`): `tests/test_leakage.py` with column tests, a Hypothesis property test for the history features and a period test; `hypothesis` added to `requirements-dev.txt` — Yash
+
+### Experiments & results
+- Tests in WSL: 93 passed, 0 skipped; ruff clean.
+- A temporary copy of the code was broken in five ways (current step counted, later steps counted, masked fields allowed, label added to the model columns, overlapping periods). The leakage tests failed for all five and passed on the unchanged copy. The copy was deleted.
+
+### Design changes
+- None. CI still uses only synthetic data: the fixture and rows made up inside the tests.
+
+### Obstacles & fixes
+- Open for P2.5: the calibrator does not exist yet, so "the calibrator never sees test rows" is only covered by the check that periods share no step.
+
+### Next week
+- Phase 1 pull request, then Phase 2 with P2.1 rule baseline (#9).
+
+### Spend: $0
+
+## 2026-12-29 (design changes)
+
+### Completed
+- Three design changes recorded here and in [docs/proposal.md](docs/proposal.md#design-changes-since-version-11). README status and CHANGELOG updated — Yash
+
+### Experiments & results
+- None. Nothing was built in this step. Tests: 93 passed; ruff clean.
+
+### Design changes
+- **The repository is public** (since 2026-12-18; the proposal said private).
+- **WSL instead of Docker:** Python runs in WSL Ubuntu, git on Windows.
+- **Streamlit replaces React** for the UI and the deployment.
+
+### Obstacles & fixes
+- Open decisions that follow from this: how the database runs without Docker, where Streamlit is deployed at no cost, and what replaces the frontend tests that assumed React.
+
+### Next week
+- Phase 2, starting with P2.1 rule baseline (#9).
+
+### Spend: $0
