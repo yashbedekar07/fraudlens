@@ -54,13 +54,59 @@ With T = 100 nearly every TRANSFER and CASH_OUT is flagged, so the precision of 
 
 Pipeline: `type` is one-hot encoded; balances, the amount-to-balance ratio and the history counts and amounts go through log(1 + x); then every number is standardised on the train rows. The explanation of a row is coefficient * standardised value per feature, in log-odds. Contributions plus the intercept equal the raw score (tested).
 
-Class weights compared with none, fitted on train and scored on calibration:
+Class weights compared with none, fitted on train and scored on calibration. The table uses the final feature sets from section 4; with the sets used before that decision, balanced was better as well.
 
 | feature set | class weight | PR-AUC | Brier score before calibration |
 |---|---|---|---|
 | with_drain | none | 0.9982 | 0.00010 |
-| with_drain | **balanced** | **0.9986** | 0.00029 |
-| without_drain | none | 0.3370 | 0.00362 |
-| without_drain | **balanced** | **0.3567** | 0.08296 |
+| with_drain | **balanced** | **0.9990** | 0.00036 |
+| without_drain | none | 0.3371 | 0.00362 |
+| without_drain | **balanced** | **0.3580** | 0.07901 |
 
 **Choice: balanced.** It ranks slightly better with both feature sets, and the review queue only needs the order. Balanced weights make the raw probabilities far too high (see the Brier score); that is repaired by the calibration step, not by the weights.
+
+## 3. LightGBM (P2.3)
+
+CPU only, fixed seed 42, deterministic mode. Explanations are LightGBM's own TreeSHAP values (`pred_contrib`); contributions plus the base value equal the raw score (tested).
+
+**Search:** 8 settings (15 or 63 leaves, at least 100 or 1,000 rows per leaf, L2 penalty 0 or 10, learning rate 0.05), each read after 100, 200 and 300 rounds. Time-ordered folds inside train: fit on steps 1-250, 1-300, 1-350 and validate on the 50 steps that follow. The measure is the mean PR-AUC over the three folds and both feature sets. The search used all three history features.
+
+| leaves | min rows per leaf | L2 | mean PR-AUC, 100 rounds | 200 rounds | 300 rounds |
+|---|---|---|---|---|---|
+| 15 | 100 | 0 | 0.457 | 0.315 | 0.258 |
+| 15 | 100 | 10 | 0.746 | 0.751 | 0.751 |
+| 15 | 1,000 | 0 | 0.718 | 0.731 | 0.736 |
+| 15 | 1,000 | 10 | 0.746 | 0.751 | 0.751 |
+| 63 | 100 | 0 | 0.660 | 0.224 | 0.360 |
+| 63 | 100 | 10 | 0.752 | 0.753 | 0.752 |
+| 63 | 1,000 | 0 | 0.741 | 0.746 | 0.745 |
+| **63** | **1,000** | **10** | 0.752 | **0.755** | 0.754 |
+
+**Choice: 63 leaves, 1,000 rows per leaf, L2 = 10, 200 rounds.** The best settings are close to each other. What matters is the L2 penalty or large leaves: with only 0.08% fraud, small leaves without a penalty make the scores jump and the model falls apart.
+
+## 4. Destination history (P2.3)
+
+The 24-step history covers 59% of TRANSFER and CASH_OUT rows in train, but only 31% in calibration and 5% in test ([features.md](features.md#coverage)). So a model could learn something in train that is gone later. Four options, fitted on train, PR-AUC on calibration:
+
+| history features | LightGBM without_drain | logistic without_drain | LightGBM with_drain | logistic with_drain |
+|---|---|---|---|---|
+| 24 steps | 0.616 | 0.345 | 0.9999 | 0.9992 |
+| **seen before** | **0.642** | **0.358** | 0.9999 | 0.9990 |
+| both | 0.572 | 0.357 | 0.9999 | 0.9986 |
+| none | 0.618 | 0.346 | 0.9999 | 0.9992 |
+
+**Stress test:** the same calibration rows, but with all 24-step history set to zero, as is nearly the case in test:
+
+| history features | LightGBM without_drain | change | logistic without_drain | change |
+|---|---|---|---|---|
+| 24 steps | 0.613 | -0.004 | 0.338 | -0.008 |
+| **seen before** | **0.642** | 0 | **0.358** | 0 |
+| both | 0.553 | -0.018 | 0.353 | -0.004 |
+| none | 0.618 | 0 | 0.346 | 0 |
+
+**Choice: "seen before" only, for all models.**
+
+- It is the best option for both models without the drain features, and it stays best in both halves of the calibration period for LightGBM.
+- It cannot fade: its coverage is 82-85% in every period.
+- The 24-step features are no better than having no history at all, and they get worse when recent history disappears.
+- With the drain features the choice makes no real difference (all above 0.998).

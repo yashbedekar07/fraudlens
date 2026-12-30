@@ -264,3 +264,25 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P2.3 LightGBM (#11).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.3)
+
+### Completed
+- P2.3 LightGBM ([#11](https://github.com/yashbedekar07/fraudlens/issues/11), branch `feature/phase-2-models`): `src/fraudlens/models/gbm.py` with TreeSHAP explanations and the additivity test; time-ordered search inside train; comparison of four history options; feature registry version 3 — Yash
+
+### Experiments & results
+- Chosen: 63 leaves, 1,000 rows per leaf, L2 = 10, 200 rounds (mean PR-AUC 0.755 over 3 folds and 2 feature sets).
+- PR-AUC on calibration, LightGBM without_drain: seen before 0.642, none 0.618, 24 steps 0.616, both 0.572. Logistic regression gives the same winner.
+- Tests in WSL: 156 passed, 0 skipped; ruff clean.
+
+### Design changes
+- `dest_seen_before` replaces the two 24-step history features in both feature sets. Their coverage falls from 59% (train) to 5% (test), and they did not beat having no history.
+
+### Obstacles & fixes
+- LightGBM needs the system library libgomp, which Ubuntu in WSL does not have by default. The README now lists `libgomp1`, and the import error says how to install it.
+- Small leaves without an L2 penalty made LightGBM unstable on 0.08% fraud; the search shows it.
+
+### Next week
+- P2.5 calibration (#13).
+
+### Spend: $0

@@ -40,7 +40,7 @@ Windows can block the pyarrow and DuckDB DLLs, and then Parquet files cannot be 
 2. In Ubuntu, create the virtual environment in your Linux home folder (once). Quote the path, because it may contain spaces:
 
    ```bash
-   sudo apt update && sudo apt install -y python3-venv make
+   sudo apt update && sudo apt install -y python3-venv make libgomp1   # libgomp1 is needed by LightGBM
    cd "/mnt/d/path to/fraudlens"
    python3 -m venv ~/.venvs/fraudlens
    source ~/.venvs/fraudlens/bin/activate

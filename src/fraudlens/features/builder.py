@@ -345,7 +345,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     registry = load_registry(args.registry)
     df = pd.read_parquet(args.input)
-    union = list(dict.fromkeys(name for names in registry.feature_sets.values() for name in names))
+    history = [f.name for f in registry.fields.values() if f.is_history]
+    union = list(dict.fromkeys([*(n for names in registry.feature_sets.values() for n in names), *history]))
     X = build_features(df, union, registry).X  # one pass; each feature set is a selection of these columns
     for name, columns in registry.feature_sets.items():
         print(f"{name}: {len(X[list(columns)]):,} rows x {len(columns)} features")

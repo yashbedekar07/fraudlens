@@ -16,7 +16,7 @@
 # model_feature:    true = may be a model column; false = pre_event, but only an ID or a time key
 # reveals_drain:    true = shows directly that a transaction empties the account; dropped from `without_drain`
 
-version: 2                     # raise this when a field or feature set changes
+version: 3                     # raise this when a field or feature set changes
 
 fields:
   # --- raw PaySim columns: known before the decision
@@ -146,6 +146,8 @@ fields:
     window: {start: first_step, end: -1}
     model_feature: true
 
+# The two 24-step history features stay defined, but no model uses them: their coverage falls from 59% in train to
+# 5% in test. See docs/model_selection.md, section 4.
 feature_sets:
   with_drain:
     - type
@@ -156,8 +158,6 @@ feature_sets:
     - amount_to_oldbalance_org
     - hour_of_day
     - drains_account
-    - dest_prior_txn_count_24h
-    - dest_prior_amount_24h
     - dest_seen_before
   without_drain:               # must not contain any field marked reveals_drain
     - type
@@ -165,6 +165,4 @@ feature_sets:
     - log_amount
     - oldbalanceDest
     - hour_of_day
-    - dest_prior_txn_count_24h
-    - dest_prior_amount_24h
     - dest_seen_before
