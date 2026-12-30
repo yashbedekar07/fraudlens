@@ -357,3 +357,20 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P2.9 local AI model (#17) and P2.10 release v0.1 (#18).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.9)
+
+### Completed
+- P2.9 Local AI model, preparation only ([#17](https://github.com/yashbedekar07/fraudlens/issues/17), branch `feature/phase-2-models`): `scripts/llm_benchmark.py` with 10 synthetic evidence objects and 10 red-team prompts; `docs/zero_cost_budget.md` with every tool, its free plan, the date checked and install steps for the three laptops — Yash
+
+### Experiments & results
+- **The benchmark was not run**, because Ollama is not installed on this laptop. The results table is marked "not run".
+- Tests in WSL: 242 passed, 0 skipped; ruff clean. The tests check the benchmark script itself, without a model.
+
+### Obstacles & fixes
+- Issue #17 stays open until the benchmark has been run on all three laptops.
+
+### Next week
+- P2.10 release v0.1 (#18).
+
+### Spend: $0
