@@ -656,3 +656,17 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - The teach-back, the test on a clean laptop of another member, and the tag. The version stays 0.1.0 until then.
 
 ### Spend: $0
+
+## 2026-12-30 (Phase 3B check: screens and login)
+
+### Completed
+- Compared Phase 3B with the full requirements list and closed the gaps in the screens — Yash
+- A test puts recognisable values into `isFraud`, `isFlaggedFraud`, `newbalanceOrig` and `newbalanceDest`, imports the file through the screen, and looks for them on every page of every role, including tables (the download button exports the same table) and error messages. The import page names the dropped columns, but never shows a value.
+- Unexpected errors show one plain sentence; details go to the redacted log. Wrong settings, a missing key and a damaged database have their own message.
+- Database code and role checks moved from the screens to the services (`App.open`, `may`, `available_actions`). A test fails if they come back.
+- The login lock counts the typed name, so names that do not exist are locked in the same way. The name itself is not saved, only a keyed hash.
+
+### Problems and solutions
+- The first version of `may` looked services up by name and failed when their module was not loaded yet. It now takes the function itself.
+
+### Spend: $0

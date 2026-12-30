@@ -2,7 +2,9 @@
 
 import streamlit as st
 
-from fraudlens.services.access import ANALYST, AUDITOR, SUPERVISOR
+from fraudlens.services.access import NotReady, may
+from fraudlens.services.imports import list_imports
+from fraudlens.services.models import list_audit_log, list_models
 from fraudlens.ui import common
 
 
@@ -31,7 +33,7 @@ else:
         ),
     ]
     # Hiding a page is only for clarity. The services check the role again on every call.
-    if user.role in (ANALYST, SUPERVISOR, AUDITOR):
+    if may(user, list_imports) and may(user, list_models):
         pages += [
             st.Page(
                 common.IMPORTS_PAGE,
@@ -46,7 +48,7 @@ else:
                 help="Which model versions are registered and which policy ranks the queue.",
             ),
         ]
-    if user.role in (SUPERVISOR, AUDITOR):
+    if may(user, list_audit_log):
         pages.append(
             st.Page(
                 common.AUDIT_PAGE,
@@ -70,8 +72,11 @@ if page.title != "Case":  # the case page shows messages next to the decision, w
 
 try:
     common.open_app()
-except common.NotReady as error:
+except NotReady as error:
     st.error(str(error))
     st.stop()
 
-page.run()
+try:
+    page.run()
+except Exception:  # the last net: a user never sees a Python error
+    st.error(common.report_unexpected(page.title))

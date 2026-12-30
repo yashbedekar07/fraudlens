@@ -20,6 +20,10 @@ def default_database_path() -> Path:
     return Path.home() / ".local" / "share" / "fraudlens" / "fraudlens.db"
 
 
+class SettingsError(ValueError):
+    """A wrong value in `.env`. The message is written for the user."""
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(repr=False)  # can hold a password when it points to PostgreSQL
@@ -38,12 +42,16 @@ def load_settings(env_file: Path = ENV_FILE, environ: Mapping[str, str] | None =
     def text(key: str, default: str = "") -> str:
         return (values.get(key) or "").strip() or default
 
+    try:
+        timeout = float(text("LLM_TIMEOUT_S", "60"))
+    except ValueError:
+        raise SettingsError("LLM_TIMEOUT_S in `.env` must be a number of seconds.") from None
     return Settings(
         database_url=url,
         id_secret=text(SECRET_KEY),
         llm_provider=text("LLM_PROVIDER", "ollama").lower(),
         llm_model=text("LLM_MODEL"),
         llm_host=text("LLM_HOST", "http://127.0.0.1:11434"),
-        llm_timeout_s=float(text("LLM_TIMEOUT_S", "60")),
+        llm_timeout_s=timeout,
         groq_api_key=text("GROQ_API_KEY"),
     )

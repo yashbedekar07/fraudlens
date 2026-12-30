@@ -8,12 +8,10 @@ from fraudlens import evidence
 from fraudlens.llm.assistant import ask
 from fraudlens.llm.guard import CITATION
 from fraudlens.llm.providers import provider_from
-from fraudlens.services.access import INVESTIGATOR, SUPERVISOR, AccessDenied
+from fraudlens.services.access import AccessDenied
 from fraudlens.services.assistant import MAX_QUESTION, list_transcripts
 from fraudlens.services.cases import CaseView, ModelView, get_case, get_destination_history
 from fraudlens.services.decisions import (
-    ASSIGNABLE,
-    DECISIONS,
     MAX_NOTE,
     NOTE_REQUIRED,
     REASONS,
@@ -21,6 +19,7 @@ from fraudlens.services.decisions import (
     ConflictError,
     NotAllowed,
     assign_case,
+    available_actions,
     correct_decision,
     decide,
     list_investigators,
@@ -61,6 +60,8 @@ def save(done: str, function, *args, note: str = "") -> None:
         common.flash("error", f"{error} The page now shows the latest state.", note)
     except (NotAllowed, AccessDenied) as error:
         common.flash("error", f"Not saved: {error}.", note)
+    except Exception:
+        common.flash("error", common.report_unexpected(function.__name__), note)
     else:
         common.flash("success", done)
 
@@ -142,6 +143,7 @@ except AccessDenied:
     st.error(f"Case {case_id} does not exist or is assigned to someone else.")
     st.stop()
 
+actions = available_actions(user, case)
 model = next(m for m in case.models if m.model_version_id == case.queue_model_version_id)
 with st.container(horizontal=True):
     st.metric("Status", STATUS_LABELS[case.status], border=True)
@@ -274,7 +276,7 @@ with compare:
 
 with assistant:
     transcript_id = None
-    if user.role in (INVESTIGATOR, SUPERVISOR):
+    if actions.ask:
         st.caption(
             "The assistant reads the saved evidence of this case. It cannot change anything and does not decide. "
             "Its answers can be wrong: check them against the Evidence tab."
@@ -319,8 +321,7 @@ left, right = st.columns(2, gap="large")
 with left:
     st.subheader("Decision")
     common.show_flash()
-    options = [to for (start, to), role in DECISIONS.items() if start == case.status and role == user.role]
-    if user.role == INVESTIGATOR and case.status == "new":
+    if actions.take:
         st.markdown("Nobody is working on this case.")
         st.button(
             "Assign to me",
@@ -329,7 +330,7 @@ with left:
             on_click=save,
             args=(f"Case {case.case_id} is now assigned to you.", take_case, case.case_id, case.row_version),
         )
-    elif user.role == INVESTIGATOR and case.status == "returned":
+    elif actions.resume:
         st.markdown("The supervisor returned this case. The reason is in the history.")
         st.button(
             "Review again",
@@ -338,11 +339,11 @@ with left:
             on_click=save,
             args=(f"Case {case.case_id} is in review again.", resume_case, case.case_id, case.row_version),
         )
-    elif options:
+    elif actions.decide:
         with st.form(f"{form}_decide"):
-            st.segmented_control("Decision", options, format_func=ACTIONS.get, key=f"{form}_to")
+            st.segmented_control("Decision", actions.decide, format_func=ACTIONS.get, key=f"{form}_to")
             reason_and_note(form)
-            needs_note = [ACTIONS[o] for o in options if o in NOTE_REQUIRED]
+            needs_note = [ACTIONS[o] for o in actions.decide if o in NOTE_REQUIRED]
             st.caption(f"A note is required for: {', '.join(needs_note)}.")
             st.form_submit_button(
                 "Save decision",
@@ -354,7 +355,7 @@ with left:
     else:
         st.markdown("There is nothing for you to decide in this status.")
 
-    if user.role == SUPERVISOR and case.status in ASSIGNABLE:
+    if actions.assign:
         with st.form(f"{form}_assign"):
             people = [name for name in list_investigators(app, user) if name != case.assignee]
             st.selectbox("Investigator", people, key=f"{form}_person")
@@ -362,19 +363,19 @@ with left:
                 "Assign case", key="case_assign", on_click=save_assignment, args=(case.case_id, case.row_version, form)
             )
 
-    replaced = {h.corrects_id for h in case.history}
-    mine = [h for h in case.history if h.author == user.username and h.decision_id and h.decision_id not in replaced]
-    if mine and user.role in (INVESTIGATOR, SUPERVISOR):
+    last = actions.correct
+    if last:
         with st.expander("Correct my last entry"), st.form(f"{form}_correct"):
             st.caption("You can change the reason and the note, not the decision. The old entry stays visible.")
-            reason_and_note(f"{form}_fix", mine[-1].reason_code, mine[-1].note)
+            reason_and_note(f"{form}_fix", last.reason_code, last.note)
             st.form_submit_button(
                 "Save correction",
                 key="case_correct",
                 on_click=save_correction,
-                args=(mine[-1].decision_id, case.row_version, f"{form}_fix"),
+                args=(last.decision_id, case.row_version, f"{form}_fix"),
             )
 
+replaced = {h.corrects_id for h in case.history}
 with right:
     st.subheader("History")
     if not case.history:

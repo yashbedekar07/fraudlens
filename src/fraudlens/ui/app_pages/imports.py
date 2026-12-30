@@ -6,7 +6,7 @@ import streamlit as st
 from fraudlens.ingest.pseudonyms import SecretError
 from fraudlens.ingest.validation import COLUMNS, ImportRejected, Report
 from fraudlens.models.registry import ModelRegistryError
-from fraudlens.services.access import ANALYST
+from fraudlens.services.access import may
 from fraudlens.services.imports import check_transactions, import_transactions, list_imports
 from fraudlens.ui import common
 
@@ -39,7 +39,7 @@ def show_report(report: Report) -> None:
         st.warning(message)
 
 
-if user.role == ANALYST:
+if may(user, import_transactions):
     st.subheader("Import a file")
     st.caption(f"CSV with the columns {', '.join(COLUMNS)}. Account IDs are replaced by pseudonyms before saving.")
     number = st.session_state.setdefault("import_number", 0)  # a new number empties the upload field

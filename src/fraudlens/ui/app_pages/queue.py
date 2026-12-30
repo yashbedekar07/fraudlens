@@ -3,8 +3,8 @@
 import pandas as pd
 import streamlit as st
 
-from fraudlens.db.schema import STATUSES, TYPES
-from fraudlens.services.access import INVESTIGATOR, AccessDenied
+from fraudlens.ingest.validation import TYPES
+from fraudlens.services.access import AccessDenied, may
 from fraudlens.services.cases import get_case, list_queue
 from fraudlens.services.decisions import STATUS_LABELS, ConflictError, NotAllowed, take_case
 from fraudlens.services.models import list_policies
@@ -14,7 +14,7 @@ PER_PAGE = 50
 KEEP = {"persist_state": "session"}  # filters stay when the user opens a case and comes back
 
 app, user = common.open_app(), common.actor()
-investigator = user.role == INVESTIGATOR
+reviews_cases = may(user, take_case)
 
 
 def assign_to_me(case_id: int, row_version: int) -> None:
@@ -22,6 +22,8 @@ def assign_to_me(case_id: int, row_version: int) -> None:
         take_case(app, user, case_id, row_version)
     except (ConflictError, NotAllowed, AccessDenied) as error:
         common.flash("error", str(error))
+    except Exception:
+        common.flash("error", common.report_unexpected("take_case"))
     else:
         st.session_state["case_id"] = case_id
         common.flash("success", f"Case {case_id} is now assigned to you. Open the Case page to review it.")
@@ -40,16 +42,16 @@ st.caption(
 # ----------------------------------------------------------------------------- filters
 statuses = st.pills(
     "Status",
-    STATUSES,
+    list(STATUS_LABELS),
     selection_mode="multi",
-    default=["new", "in_review"] if investigator else [],
+    default=["new", "in_review"] if reviews_cases else [],
     format_func=STATUS_LABELS.get,
     key="queue_status",
     help="No selection shows every status.",
     **KEEP,
 )
 types = st.pills("Transaction type", TYPES, selection_mode="multi", key="queue_type", **KEEP)
-only_mine = investigator and st.toggle("Only my cases", key="queue_mine", **KEEP)
+only_mine = reviews_cases and st.toggle("Only my cases", key="queue_mine", **KEEP)
 
 with st.expander("More filters: amount, risk estimate, time and model"):
     left, right = st.columns(2)
@@ -97,7 +99,10 @@ with st.container(horizontal=True, vertical_alignment="bottom"):
 cases = list_queue(app, user, limit=PER_PAGE, offset=(number - 1) * PER_PAGE, **filters).cases
 
 if not cases:
-    table_area.info("No case matches these filters.")
+    if list_queue(app, user, limit=1).total:
+        table_area.info("No case matches these filters. Remove a filter to see more cases.")
+    else:
+        table_area.info("There are no cases for you yet. New cases appear here after a file is imported.")
 else:
     table = pd.DataFrame(
         {
@@ -135,7 +140,7 @@ else:
             if st.button("Open case", type="primary", key="queue_open"):
                 st.session_state["case_id"] = case.case_id
                 st.switch_page(common.CASE_PAGE)
-            if investigator and case.status == "new":
+            if reviews_cases and case.status == "new":
                 st.button(
                     "Assign to me", key="queue_take", on_click=assign_to_me, args=(case.case_id, case.row_version)
                 )

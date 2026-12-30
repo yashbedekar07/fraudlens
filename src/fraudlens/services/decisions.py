@@ -13,11 +13,14 @@ the change is refused with a ConflictError that contains the latest state, and n
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import sqlalchemy as sa
 
 from fraudlens.db.schema import AssistantTranscript, Case, Decision, Explanation, User, utc_now
-from fraudlens.services.access import INVESTIGATOR, SUPERVISOR, AccessDenied, Context, service
-from fraudlens.services.cases import CaseView, case_view, visible, visible_case
+from fraudlens.services.access import INVESTIGATOR, SUPERVISOR, AccessDenied, Actor, Context, may, service
+from fraudlens.services.assistant import save_answer
+from fraudlens.services.cases import CaseView, HistoryEntry, case_view, visible, visible_case
 
 STATUS_LABELS = {
     "new": "New",
@@ -60,6 +63,31 @@ class ConflictError(RuntimeError):
 
 class NotAllowed(ValueError):
     """The change is not part of the workflow, or something is missing."""
+
+
+@dataclass(frozen=True)
+class Actions:
+    """What a screen should offer this user for this case. Every service checks it again before a change."""
+
+    take: bool
+    resume: bool
+    assign: bool
+    decide: tuple[str, ...]  # the statuses the user can choose
+    correct: HistoryEntry | None  # the user's newest entry that was not corrected yet
+    ask: bool  # the assistant
+
+
+def available_actions(actor: Actor, case: CaseView) -> Actions:
+    corrected = {h.corrects_id for h in case.history}
+    own = [h for h in case.history if h.author == actor.username and h.decision_id and h.decision_id not in corrected]
+    return Actions(
+        take=case.status == "new" and may(actor, take_case),
+        resume=case.status == "returned" and may(actor, resume_case),
+        assign=case.status in ASSIGNABLE and may(actor, assign_case),
+        decide=tuple(to for (start, to), role in DECISIONS.items() if (start, role) == (case.status, actor.role)),
+        correct=own[-1] if own and may(actor, correct_decision) else None,
+        ask=may(actor, save_answer),
+    )
 
 
 def _open_for_change(ctx: Context, case_id: int, row_version: int) -> Case:

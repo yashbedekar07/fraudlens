@@ -2,49 +2,49 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import logging
 
-import sqlalchemy as sa
 import streamlit as st
 
 from fraudlens import evidence
 from fraudlens.eval.capacity import STEPS_PER_DAY
 from fraudlens.redaction import setup_logging
 from fraudlens.scoring.models import DEMO_PREFIX
-from fraudlens.services.access import Actor, App
-from fraudlens.settings import load_settings
+from fraudlens.services.access import Actor, App, NotReady
+from fraudlens.settings import SettingsError, load_settings
+
+log = logging.getLogger("fraudlens.ui")
 
 QUEUE_PAGE, CASE_PAGE = "app_pages/queue.py", "app_pages/case.py"
 IMPORTS_PAGE, MODELS_PAGE, AUDIT_PAGE = "app_pages/imports.py", "app_pages/models.py", "app_pages/audit.py"
 
+UNEXPECTED = "Something went wrong, and this action was not completed. Reload the page and log in again to go on."
 BANNER = (
     "**Simulated risk estimate, not an allegation.** All data is synthetic. A score describes a transaction and "
     "never says that a person committed fraud."
 )
 
 
-class NotReady(RuntimeError):
-    """There is no database to show yet."""
-
-
 @st.cache_resource(show_spinner="Opening the database")
 def _open(database_url: str) -> App:
     setup_logging()
-    app = App.from_settings(load_settings())
-    app.db.upgrade()  # an older demo database gets the newest tables; does nothing if it is up to date
-    return app
+    return App.open(load_settings())
 
 
 def open_app() -> App:
-    settings = load_settings()
-    url = sa.make_url(settings.database_url)
-    # Opening a missing SQLite file would create an empty one, so look first.
-    if url.get_backend_name() == "sqlite" and not Path(url.database or "").is_file():
-        raise NotReady("There is no database yet. Run `make seed-demo` and reload this page.")
+    """Raises NotReady with a message for the user."""
     try:
-        return _open(settings.database_url)
-    except sa.exc.OperationalError as error:
-        raise NotReady("The database cannot be read. Run `make seed-demo RESET=1` and restart the app.") from error
+        settings = load_settings()
+    except SettingsError as error:
+        raise NotReady(str(error)) from error
+    App.check(settings)
+    return _open(settings.database_url)
+
+
+def report_unexpected(where: str) -> str:
+    """Call this in an `except` block. The details go to the redacted log, the user gets a text without them."""
+    log.exception("%s failed", where)
+    return UNEXPECTED
 
 
 def actor() -> Actor:

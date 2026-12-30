@@ -53,6 +53,8 @@ NOT_SERVICES = {
     "build_evidence",
     "destination_history",
     "login",
+    "may",
+    "available_actions",
     "create_user",
     "hash_password",
     "check_password",
@@ -190,7 +192,8 @@ def test_a_password_typed_as_username_is_not_saved(app):
     with pytest.raises(LoginFailed):
         login(app, "my-secret-password", "x")
     entry = audit(app)[-1]
-    assert entry.user_id is None and entry.details == {}
+    assert entry.user_id is None
+    assert entry.details == {"name_hash": app.pseudonyms.login_name("my-secret-password")}  # a keyed hash
 
 
 def test_password_hashes_are_salted_and_strong():
@@ -282,11 +285,13 @@ def test_five_wrong_passwords_lock_the_account_for_15_minutes(app, passwords, mo
     with pytest.raises(access.LoginFailed) as error:
         access.login(app, "auditor", passwords["auditor"])  # right, but locked
     messages.add(str(error.value))
-    with pytest.raises(access.LoginFailed) as error:
-        access.login(app, "nobody", "wrong password")
-    messages.add(str(error.value))
+    known = actions(app)[-6:]
+    for _ in range(access.MAX_FAILED_LOGINS + 1):  # a name that does not exist is counted and locked the same way
+        with pytest.raises(access.LoginFailed) as error:
+            access.login(app, "nobody", "wrong password")
+        messages.add(str(error.value))
     assert len(messages) == 1  # nobody learns whether an account exists or is locked
-    assert actions(app)[-7:] == ["login.failed"] * 5 + ["login.locked", "login.failed"]
+    assert known == actions(app)[-6:] == ["login.failed"] * 5 + ["login.locked"]
     assert access.login(app, "analyst", passwords["analyst"])  # other accounts are not affected
 
     later = access.utc_now() + access.LOGIN_WAIT
@@ -312,3 +317,38 @@ def test_parallel_guesses_are_all_counted(app, passwords):
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(guess, range(8)))
     assert actions(app).count("login.failed") == 5 and actions(app).count("login.locked") == 3
+
+
+def test_offered_actions_are_exactly_those_that_work(full_app, actors):
+    """What the case page offers comes from the same tables the services check."""
+    from fraudlens.services.decisions import available_actions
+
+    call = functions()
+    case = call["list_queue"](full_app, actors["investigator1"]).cases[0]
+    seen = {}
+    for step, (who, name, args) in enumerate(
+        [
+            ("investigator1", "take_case", ()),
+            ("investigator1", "decide", ("escalated", "new_destination", "why")),
+            ("supervisor", "decide", ("returned", "new_destination", "why")),
+            ("investigator1", "resume_case", ()),
+            ("investigator1", "decide", ("cleared", "new_destination", "why")),
+            (None, None, ()),
+        ]
+    ):
+        view = call["get_case"](full_app, actors["supervisor"], case.case_id)
+        seen[step] = {n: available_actions(a, view) for n, a in actors.items()}
+        assert not any(any((a.take, a.resume, a.assign, a.decide, a.correct, a.ask)) for a in
+                       (seen[step]["analyst"], seen[step]["auditor"]))  # fmt: skip
+        if name == "decide":
+            assert args[0] in seen[step][who].decide
+            call[name](full_app, actors[who], view.case_id, view.row_version, *args[:2],
+                       view.models[0].explanation_id, args[2])  # fmt: skip
+        elif name:
+            offered = seen[step][who]
+            assert offered.take if name == "take_case" else offered.resume
+            call[name](full_app, actors[who], view.case_id, view.row_version)
+    boss = [seen[i]["supervisor"] for i in range(6)]
+    assert [b.assign for b in boss] == [True, True, False, True, True, False]
+    assert [b.decide for b in boss] == [(), (), ("confirmed_suspicious", "returned"), (), (), ()]
+    assert seen[5]["investigator1"].decide == () and seen[5]["investigator1"].correct.to_status == "cleared"

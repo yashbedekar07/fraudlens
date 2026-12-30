@@ -6,6 +6,7 @@ from conftest import ROOT
 from streamlit.testing.v1 import AppTest
 
 from fraudlens.services.cases import get_case, list_queue
+from fraudlens.ui.common import UNEXPECTED
 
 APP = str(ROOT / "src" / "fraudlens" / "ui" / "app.py")
 QUEUE, CASE = "app_pages/queue.py", "app_pages/case.py"
@@ -13,6 +14,7 @@ QUEUE, CASE = "app_pages/queue.py", "app_pages/case.py"
 
 def ok(at: AppTest) -> AppTest:
     assert not at.exception, [e.value for e in at.exception]
+    assert UNEXPECTED not in [e.value for e in at.error]
     assert "not an allegation" in at.warning[0].value  # the banner, on every page
     return at
 

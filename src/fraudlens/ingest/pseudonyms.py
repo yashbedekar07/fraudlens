@@ -37,6 +37,10 @@ class Pseudonymizer:
     def accounts(self, account_ids: Iterable[str]) -> list[str]:
         return [self.account(a) for a in account_ids]
 
+    def login_name(self, typed: str) -> str:
+        """Counts failed logins per typed name without saving the name."""
+        return self._digest("login", typed)
+
     def fingerprint(self, values: tuple) -> str:
         """Identifies one transaction, to find duplicates without keeping the account IDs."""
         return self._digest("transaction", repr(values))
