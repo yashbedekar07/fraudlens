@@ -14,6 +14,7 @@ import json
 import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, brier_score_loss
 
@@ -21,7 +22,7 @@ from fraudlens.data.load import load_until
 from fraudlens.data.split import LABEL, load_config
 from fraudlens.features.builder import build_features, load_registry
 from fraudlens.models.logistic import LogisticModel
-from fraudlens.models.rules import reference_rule_score, tune_threshold
+from fraudlens.models.rules import RISKY_TYPES, RuleBaseline, reference_rule_score, tune_threshold
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = REPO_ROOT / "artifacts" / "selection"
@@ -36,27 +37,53 @@ def period_masks(df: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     return train, calibration
 
 
+class OldRule(RuleBaseline):
+    """The first version of the balance rule (amount >= 0.99 * balance), kept only to show why it was changed."""
+
+    @staticmethod
+    def _about_whole_balance(amount: np.ndarray, balance: np.ndarray) -> np.ndarray:
+        return amount >= 0.99 * balance
+
+
+def rule_numbers(rule: RuleBaseline, df: pd.DataFrame) -> dict:
+    """Precision and recall of the flagged rows, PR-AUC of the ranking, and how often each rule fires."""
+    y = df[LABEL].to_numpy() == 1
+    scope = df["type"].isin(RISKY_TYPES).to_numpy()
+    score, fired = rule.score(df), rule.fired(df)
+    flagged = score > 0
+    return {
+        "flagged": int(flagged.sum()),
+        "frauds_flagged": int((flagged & y).sum()),
+        "precision": float(y[flagged].mean()),
+        "recall": float(flagged[y].mean()),
+        "pr_auc": average_precision_score(y, score),
+        "fires_legit": {c: int((fired[c] & ~y).sum()) for c in fired},
+        "fires_fraud": {c: int((fired[c] & y).sum()) for c in fired},
+        "legit_transfer_cash_out": int((scope & ~y).sum()),
+        "fraud_transfer_cash_out": int((scope & y).sum()),
+    }
+
+
 def stage_rules(df: pd.DataFrame) -> dict:
     train, calibration = period_masks(df)
-    rule, table = tune_threshold(df[train], load_config())
-    cal = df[calibration]
-    fired = rule.fired(cal)
-    y = cal[LABEL].to_numpy()
-    flagged = fired.any(axis=1).to_numpy()
-    reference = reference_rule_score(cal)
-    return {
-        "threshold_search_train": table.to_dict("records"),
-        "amount_threshold": rule.amount_threshold,
-        "calibration": {
-            "pr_auc": average_precision_score(y, rule.score(cal)),
-            "flagged_rows": int(flagged.sum()),
-            "flagged_frauds": int(y[flagged].sum()),
-            "fires": {name: int(fired[name].sum()) for name in fired},
-            "reference_rule_flagged": int(reference.sum()),
-            "reference_rule_frauds": int(y[reference > 0].sum()),
-            "frauds": int(y.sum()),
-        },
+    versions = {
+        "old balance rule": (OldRule, True),
+        "corrected rule": (RuleBaseline, True),
+        "amount only": (RuleBaseline, False),
     }
+    out: dict = {}
+    for name, (rule_type, use_balance) in versions.items():
+        rule, table = tune_threshold(df[train], load_config(), use_balance=use_balance, rule_type=rule_type)
+        out[name] = {
+            "amount_threshold": rule.amount_threshold,
+            "threshold_search_train": {f"{t:.0f}": p for t, p in table.itertuples(index=False)},
+            "train": rule_numbers(rule, df[train]),
+            "calibration": rule_numbers(rule, df[calibration]),
+        }
+    y = df.loc[calibration, LABEL].to_numpy()
+    reference = reference_rule_score(df[calibration]) > 0
+    out["isFlaggedFraud on calibration"] = {"flagged": int(reference.sum()), "frauds": int(y[reference].sum())}
+    return out
 
 
 def feature_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, list[str]]]:

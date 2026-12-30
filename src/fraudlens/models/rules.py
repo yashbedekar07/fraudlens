@@ -3,10 +3,13 @@
 A transaction is flagged if its type is TRANSFER or CASH_OUT AND at least one rule fires:
 
     large_amount         amount > T
-    takes_whole_balance  amount >= 0.99 * oldbalanceOrg
+    takes_whole_balance  oldbalanceOrg > 0 AND 0.99 * oldbalanceOrg <= amount <= 1.01 * oldbalanceOrg
 
-T is tuned on the train period only. PaySim's own `isFlaggedFraud` is available as a second reference rule for
-reports. It is masked in the feature registry and never reaches a model.
+`RuleBaseline(T, use_balance=False)` has only the first rule. It is the fair comparison for models trained
+without the drain features. T is tuned on the train period only, for each version separately.
+
+PaySim's own `isFlaggedFraud` is available as a second reference rule for reports. It is masked in the feature
+registry and never reaches a model.
 """
 
 from __future__ import annotations
@@ -21,20 +24,21 @@ from sklearn.metrics import average_precision_score
 from fraudlens.data.split import LABEL, SplitConfig, require_period
 
 RISKY_TYPES = ("TRANSFER", "CASH_OUT")
-BALANCE_SHARE = 0.99
+BALANCE_LOW, BALANCE_HIGH = 0.99, 1.01  # "about the whole balance"
 RULES = {
     "large_amount": "amount is above the threshold",
-    "takes_whole_balance": "amount is at least 99% of the origin balance",
+    "takes_whole_balance": "amount is about the whole origin balance (99% to 101%)",
 }
 THRESHOLD_CANDIDATES = (
-    50_000, 100_000, 200_000, 300_000, 400_000, 500_000, 750_000,
-    1_000_000, 2_000_000, 3_000_000, 5_000_000, 7_500_000, 10_000_000, 15_000_000, 20_000_000, 50_000_000,
+    100, 1_000, 10_000, 50_000, 100_000, 200_000, 500_000, 1_000_000, 2_000_000,
+    5_000_000, 7_500_000, 10_000_000, 20_000_000, 50_000_000, 100_000_000,
 )  # fmt: skip
 
 
 @dataclass(frozen=True)
 class RuleBaseline:
     amount_threshold: float
+    use_balance: bool = True
 
     def __post_init__(self) -> None:
         if not (np.isfinite(self.amount_threshold) and self.amount_threshold > 0):
@@ -47,10 +51,15 @@ class RuleBaseline:
         return pd.DataFrame(
             {
                 "large_amount": risky & (amount > self.amount_threshold),
-                "takes_whole_balance": risky & (amount >= BALANCE_SHARE * balance),
+                "takes_whole_balance": risky & self.use_balance & self._about_whole_balance(amount, balance),
             },
             index=df.index,
         )
+
+    @staticmethod
+    def _about_whole_balance(amount: np.ndarray, balance: np.ndarray) -> np.ndarray:
+        # An empty account cannot be emptied, and an amount far above the balance is not "the whole balance".
+        return (balance > 0) & (amount >= BALANCE_LOW * balance) & (amount <= BALANCE_HIGH * balance)
 
     def score(self, df: pd.DataFrame) -> np.ndarray:
         """Number of rules fired (0, 1 or 2) plus a part below 1 that grows with the amount.
@@ -74,7 +83,11 @@ def reference_rule_score(df: pd.DataFrame) -> np.ndarray:
 
 
 def tune_threshold(
-    train: pd.DataFrame, split: SplitConfig, candidates: Sequence[float] = THRESHOLD_CANDIDATES
+    train: pd.DataFrame,
+    split: SplitConfig,
+    candidates: Sequence[float] = THRESHOLD_CANDIDATES,
+    use_balance: bool = True,
+    rule_type: type[RuleBaseline] = RuleBaseline,
 ) -> tuple[RuleBaseline, pd.DataFrame]:
     """Pick the T whose score ranks the train rows best (average precision). Lowest T wins a tie.
 
@@ -84,7 +97,8 @@ def tune_threshold(
     y = train[LABEL].to_numpy()
     rows = []
     for t in sorted(candidates):
-        rule = RuleBaseline(float(t))
+        rule = rule_type(float(t), use_balance)
         rows.append({"amount_threshold": float(t), "pr_auc": average_precision_score(y, rule.score(train))})
     table = pd.DataFrame(rows)
-    return RuleBaseline(float(table.loc[table["pr_auc"].idxmax(), "amount_threshold"])), table
+    best = float(table.loc[table["pr_auc"].idxmax(), "amount_threshold"])
+    return rule_type(best, use_balance), table

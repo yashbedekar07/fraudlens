@@ -240,3 +240,27 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P2.3 LightGBM (#11).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.1 correction)
+
+### Completed
+- P2.1 Rule baseline corrected ([#9](https://github.com/yashbedekar07/fraudlens/issues/9), branch `feature/phase-2-models`): the balance rule is now `oldbalanceOrg > 0 AND 0.99 * oldbalanceOrg <= amount <= 1.01 * oldbalanceOrg`; new version with type and amount only; tests for zero balance, amount above the balance and amount equal to the balance; plan step P2.1 updated — Yash
+
+### Experiments & results
+- Train, TRANSFER/CASH_OUT: the old rule fired for 90.27% of legitimate rows and 98.7% of frauds; the new one for 0.14% and 97.9%.
+- PR-AUC on calibration: old rule 0.130, corrected rule 0.960, amount only 0.137.
+- T was tuned again on train: 100 for both versions. The amount threshold does not help as a filter; the best rule queue is "whole balance moved first, then larger amounts first".
+- Tests in WSL: 144 passed, 0 skipped (240 with the unfinished work for the next steps); ruff clean.
+
+### Design changes
+- The rule in the plan was changed because it did not say what was meant: an amount far above the balance, or an empty account, is not "the whole balance". The correction makes the baseline much stronger and the comparison with the models fair.
+- Models trained `without_drain` are compared with the amount-only rule as well.
+- The change was made before any row of test or later was scored.
+
+### Obstacles & fixes
+- The replaced numbers in the entry "2026-12-30 (P2.1)" (T = 7,500,000, PR-AUC 0.130) belong to the old rule.
+
+### Next week
+- P2.3 LightGBM (#11).
+
+### Spend: $0

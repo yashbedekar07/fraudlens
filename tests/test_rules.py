@@ -54,6 +54,33 @@ def test_two_rules_always_beat_one_even_for_huge_amounts():
     assert score[1] > score[0]
 
 
+@pytest.mark.parametrize(
+    ("amount", "balance", "fires"),
+    [
+        (500.0, 0.0, False),  # zero balance: there is nothing to empty
+        (0.0, 0.0, False),
+        (100.0, 100.0, True),  # amount equal to the balance
+        (99.0, 100.0, True),  # lower edge
+        (98.9, 100.0, False),
+        (100.9, 100.0, True),  # slightly above, inside 1%
+        (101.1, 100.0, False),  # above the balance by more than 1%
+        (5000.0, 100.0, False),  # far above the balance
+    ],
+)
+@pytest.mark.parametrize("kind", ["TRANSFER", "CASH_OUT"])
+def test_balance_rule_needs_about_the_whole_balance(kind, amount, balance, fires):
+    df = _frame([(kind, amount, balance)])
+    assert RuleBaseline(1e6).explain(df) == [["takes_whole_balance"] if fires else []]
+    assert (RuleBaseline(1e6).score(df)[0] > 0) == fires
+
+
+def test_version_without_the_balance_rule_uses_only_type_and_amount():
+    rule = RuleBaseline(200.0, use_balance=False)
+    assert rule.explain(CASES) == [["large_amount"], ["large_amount"], [], [], [], [], ["large_amount"]]
+    # The origin balance must have no influence at all.
+    np.testing.assert_array_equal(rule.score(CASES), rule.score(CASES.assign(oldbalanceOrg=0.0)))
+
+
 def test_tie_break_is_amount_then_row_order():
     assert rank_order(np.array([1.0, 1, 2, 1]), np.array([5.0, 9, 1, 5])).tolist() == [2, 1, 0, 3]
 
