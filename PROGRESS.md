@@ -473,3 +473,25 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P3.4 login, roles and redaction.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.4 login, roles and redaction)
+
+### Completed
+- P3.4 `src/fraudlens/services/`: login with scrypt password hashes (Python standard library), a role check inside every service function, an audit log of all changes and refused calls, and `src/fraudlens/redaction.py` for logs — Yash
+- Tests: every role against every service function, with the expected permissions written out by hand. A test fails if a public function has no permission check.
+
+### Design changes
+- The role is read from the database on every call, so a deactivated user or a wrong role from a screen is refused at once.
+- The analyst may open cases read-only, because journey J5 (compare models) needs it.
+- An investigator gets the same answer for a case of someone else and for a case that does not exist.
+- A failed login does not save the typed username, because people sometimes type a password there.
+- Redaction works on the finished log line, so tracebacks and logs of libraries are covered. It also removes the hashed account IDs.
+
+### Known limits
+- During a large import other users can read, but their decisions wait until it is finished (about 50 seconds for 100,000 rows), because SQLite has one writer at a time.
+- No limit on login attempts yet. It is needed before an online version.
+
+### Next week
+- P3.8 decisions and escalation.
+
+### Spend: $0

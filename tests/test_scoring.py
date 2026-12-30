@@ -38,14 +38,9 @@ def ready(db, demo_registry):
     return db
 
 
-@pytest.fixture(scope="session")
-def file(synthetic) -> pd.DataFrame:
-    """Two and a half days, with destinations that repeat and some equal amounts."""
-    df = synthetic.head(1500).copy()
-    df["step"] = np.sort(601 + df.index.to_numpy() % 60)
-    df["nameDest"] = "C" + ((df.index**2) % 977).astype(str)
-    df.loc[df.index % 5 == 0, "amount"] = 1000.0
-    return df
+@pytest.fixture
+def file(batch) -> pd.DataFrame:
+    return batch
 
 
 def run(db, content, pseudonyms, registry):

@@ -11,7 +11,7 @@ from dotenv import dotenv_values
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = REPO_ROOT / ".env"
-DATABASE_KEY = "FRAUDLENS_DATABASE_URL"
+DATABASE_KEY = "FRAUDLENS_DATABASE_URL"  # pragma: allowlist secret
 SECRET_KEY = "FRAUDLENS_ID_SECRET"  # pragma: allowlist secret
 
 

@@ -13,7 +13,7 @@ from alembic.config import Config
 from sqlalchemy.orm import Session, sessionmaker
 
 MIGRATIONS = Path(__file__).parent / "migrations"
-LOCK_WAIT_SECONDS = 60  # SQLite has one writer at a time; others wait this long before they get an error
+LOCK_WAIT_SECONDS = 120  # SQLite has one writer at a time; a large import takes about 50 seconds
 
 
 class Database:
