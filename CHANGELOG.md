@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Login, role checks in every service function, audit log and log redaction.
 - Review workflow with reason codes, escalation, corrections and conflict detection.
 - `make seed-demo` and `make seed-demo-real`.
+- Streamlit screens for login, review queue and case, started with `make app`.
 
 ### Changed
 - SQLite instead of PostgreSQL in Docker, a Python service layer instead of FastAPI and JWT, Streamlit's `AppTest` instead of Playwright, no Docker Compose (`docs/proposal.md`).

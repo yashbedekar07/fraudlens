@@ -36,6 +36,7 @@ ALLOWED = {
     "list_audit_log": {S, A},
     "list_queue": {INV, S, M, A},
     "get_case": {INV, S, M, A},
+    "get_destination_history": {INV, S, M, A},
     "take_case": {INV},
     "assign_case": {S},
     "list_investigators": {S},
@@ -71,6 +72,7 @@ def arguments(name: str, app, actors, username: str = "investigator1") -> tuple:
         "register_model": ("rule_baseline",),
         "set_policy": (policy.model_version_id, 10),
         "get_case": (case,),
+        "get_destination_history": (case,),
         "take_case": (case, 1),
         "assign_case": (case, 1, "investigator2"),
     }.get(name, ())

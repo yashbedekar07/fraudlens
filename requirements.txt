@@ -13,5 +13,6 @@ six           # missing dependency of kaggle 2.x
 sqlalchemy>=2.0,<3
 alembic>=1.13,<2   # database migrations
 python-dotenv      # local settings in .env
+streamlit>=1.69,<2 # the screens (src/fraudlens/ui)
 pytest
 ruff

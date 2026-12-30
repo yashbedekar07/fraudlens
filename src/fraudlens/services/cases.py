@@ -15,6 +15,7 @@ from fraudlens.db.schema import (
     Case,
     Decision,
     Explanation,
+    KnownDestination,
     ModelVersion,
     Policy,
     Score,
@@ -116,6 +117,22 @@ class CaseView:
     history: tuple[HistoryEntry, ...]  # oldest first
 
 
+@dataclass(frozen=True)
+class EarlierTransaction:
+    step: int
+    type: str
+    amount: float
+
+
+@dataclass(frozen=True)
+class DestinationHistory:
+    """What was known about the destination before this transaction. The same step never counts."""
+
+    first_seen_step: int | None  # None: never seen in an earlier step
+    total: int  # earlier transactions to it that are saved in this database
+    latest: tuple[EarlierTransaction, ...]  # newest first
+
+
 def visible(user: User) -> sa.ColumnElement[bool]:
     """Investigators see unassigned cases and their own. All other roles see every case."""
     if user.role == INVESTIGATOR:
@@ -138,8 +155,16 @@ def list_queue(
     types: Collection[str] = (),
     limit: int = 100,
     offset: int = 0,
+    amounts: tuple[float | None, float | None] = (None, None),
+    estimates: tuple[float | None, float | None] = (None, None),
+    steps: tuple[int | None, int | None] = (None, None),
+    opened_by: Collection[int] = (),
 ) -> QueuePage:
-    """Cases in queue order: raw score of the active policy's model, then larger amount, then earlier row."""
+    """Cases in queue order: raw score of the active policy's model, then larger amount, then earlier row.
+
+    The ranges include both ends; None means no limit. `estimates` filters by the simulated risk estimate of the
+    active model. `opened_by` holds IDs of the model versions whose policy opened the case.
+    """
     if set(statuses) - set(STATUSES):
         raise ValueError("unknown status")
     policy = active_policy(ctx.session)
@@ -153,6 +178,15 @@ def list_queue(
         conditions.append(Transaction.type.in_(types))
     if only_mine:
         conditions.append(Case.assignee_id == ctx.user.id)
+    if opened_by:
+        policies = sa.select(Policy.id).where(Policy.model_version_id.in_(opened_by))
+        conditions.append(Case.policy_id.in_(policies))
+    ranges = ((Transaction.amount, amounts), (Score.simulated_risk_estimate, estimates), (Transaction.step, steps))
+    for column, (low, high) in ranges:
+        if low is not None:
+            conditions.append(column >= low)
+        if high is not None:
+            conditions.append(column <= high)
     total = ctx.session.scalar(sa.select(sa.func.count(Case.id)).select_from(source).where(*conditions))
     query = (
         sa.select(Case, Transaction, Score, User.username)
@@ -174,6 +208,25 @@ def list_queue(
 @service(INVESTIGATOR, SUPERVISOR, ANALYST, AUDITOR)
 def get_case(ctx: Context, case_id: int) -> CaseView:
     return case_view(ctx, visible_case(ctx, case_id))
+
+
+@service(INVESTIGATOR, SUPERVISOR, ANALYST, AUDITOR)
+def get_destination_history(ctx: Context, case_id: int, limit: int = 10) -> DestinationHistory:
+    """Earlier transactions to the same destination, from strictly earlier steps only."""
+    t = ctx.session.get(Transaction, visible_case(ctx, case_id).transaction_id)
+    known = ctx.session.get(KnownDestination, t.dest_hash)
+    earlier = (Transaction.dest_hash == t.dest_hash, Transaction.step < t.step)
+    rows = ctx.session.execute(
+        sa.select(Transaction.step, Transaction.type, Transaction.amount)
+        .where(*earlier)
+        .order_by(Transaction.step.desc(), Transaction.id.desc())
+        .limit(max(1, min(limit, MAX_CASES)))
+    )
+    return DestinationHistory(
+        first_seen_step=known.first_step if known and known.first_step < t.step else None,
+        total=ctx.session.scalar(sa.select(sa.func.count(Transaction.id)).where(*earlier)),
+        latest=tuple(EarlierTransaction(*row) for row in rows),
+    )
 
 
 def case_view(ctx: Context, case: Case) -> CaseView:

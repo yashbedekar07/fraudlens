@@ -1,0 +1,14 @@
+[server]
+address = "localhost"   # only this computer; the app has no protection against the open internet
+headless = true         # do not try to open a browser inside WSL
+maxUploadSize = 200     # MB
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = "none"   # details go to the log, where account IDs are removed
+toolbarMode = "minimal"
+
+[theme]
+paddingTop = "3rem"

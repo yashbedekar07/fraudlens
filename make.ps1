@@ -1,6 +1,6 @@
 # FraudLens developer commands for Windows (same targets as the Makefile).
-# Usage: .\make.ps1 setup | test | lint | data | split | evaluate | fixture | seed-demo | seed-demo-real [-Reset]
-param([ValidateSet("help", "setup", "test", "lint", "data", "split", "evaluate", "fixture", "seed-demo", "seed-demo-real")][string]$Target = "help", [switch]$Reset)
+# Usage: .\make.ps1 setup | test | lint | data | split | evaluate | fixture | seed-demo | seed-demo-real [-Reset] | app
+param([ValidateSet("help", "setup", "test", "lint", "data", "split", "evaluate", "fixture", "seed-demo", "seed-demo-real", "app")][string]$Target = "help", [switch]$Reset)
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -29,6 +29,7 @@ switch ($Target) {
         "fixture  - regenerate tests/fixtures/paysim_fixture.csv (no Kaggle needed)"
         "seed-demo      - demo database with synthetic data and demo models, in WSL (-Reset to start again)"
         "seed-demo-real - the same with one day of real later-period rows; needs PaySim and evaluate"
+        "app            - start the app on http://localhost:8501, in WSL (after seed-demo; Ctrl+C stops it)"
     }
     "setup" {
         Invoke-Step "python" @("-m", "venv", ".venv")
@@ -48,5 +49,6 @@ switch ($Target) {
     "evaluate" { Invoke-WslMake "evaluate" }
     "seed-demo" { Invoke-WslMake $(if ($Reset) { "seed-demo RESET=1" } else { "seed-demo" }) }
     "seed-demo-real" { Invoke-WslMake $(if ($Reset) { "seed-demo-real RESET=1" } else { "seed-demo-real" }) }
+    "app" { Invoke-WslMake "app" }
     "fixture" { Invoke-Step $Py @("scripts/make_fixture.py") }
 }

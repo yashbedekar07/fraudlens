@@ -13,7 +13,7 @@ FraudLens is a case-investigation workbench for small fraud-operations teams. It
 
 ## Status
 
-**Phase 3A: backend** is complete: database, import, scoring, login and roles, decisions and demo data. There are no screens yet; they are Phase 3B, together with the assistant. **Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+**Phase 3B: screens** has started: login, review queue and case page work. The evidence panel, the model comparison and the assistant are next. **Phase 3A: backend** is complete: database, import, scoring, login and roles, decisions and demo data. **Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quickstart (Windows)
 
@@ -89,6 +89,16 @@ If a database already exists, nothing is changed. `make seed-demo RESET=1` (or `
 
 With PaySim and the models from `make evaluate`, `make seed-demo-real` loads one day of the real later period instead.
 
+## Start the app
+
+After `make seed-demo`, in Ubuntu:
+
+```bash
+make app
+```
+
+From PowerShell: `.\make.ps1 app`. Open http://localhost:8501 and log in with a user from `demo_users.txt`. Ctrl+C stops the app. It only answers on your own computer. Reloading the browser page logs you out; saved decisions stay. Restart the app after `make seed-demo RESET=1`.
+
 ## Database
 
 The app uses SQLite through SQLAlchemy, so there is no database server to install. The file is `~/.local/share/fraudlens/fraudlens.db` in your WSL home folder, outside the repository. **Do not move it to `/mnt/c` or `/mnt/d`:** we measured large inserts 10 to 30 times slower there, and opening and reading about 200 times slower. To use another place, set `FRAUDLENS_DATABASE_URL` in `.env` (see [.env.example](.env.example)).
@@ -98,7 +108,7 @@ Decisions, the audit log and all scores are append-only: database triggers rejec
 ## Repository layout
 
 ```
-src/fraudlens/   Python package: data, features, models, eval, db, ingest, scoring, services, demo, llm
+src/fraudlens/   Python package: data, features, models, eval, db, ingest, scoring, services, ui, demo, llm
 configs/         split, feature registry, frozen model choices, costs
 scripts/         data conversion, model selection, evaluation, demo data, LLM benchmark
 tests/           pytest suite (CI uses synthetic data only)

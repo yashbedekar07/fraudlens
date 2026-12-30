@@ -541,3 +541,32 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Phase 3B: Streamlit screens (P3.5, P3.6) and the assistant (P3.7).
 
 ### Spend: $0
+
+## 2026-12-30 (P3.5 investigator screens)
+
+### Completed
+- `src/fraudlens/ui`: login, review queue and case page in Streamlit, started with `make app` or `.\make.ps1 app` — Yash
+- Queue: filters by status, type, amount, simulated risk estimate, day and model; search by case ID; assign to me.
+- Case: transaction, earlier transactions to the recipient (strictly earlier steps), saved model signals, decision, supervisor assignment, correction and history. The simulated-system banner is on every page.
+
+### Experiments & results
+- 22 screen tests with Streamlit's `AppTest`, among them journey J2 without the assistant, the escalation to the supervisor and the conflict of J6.
+- Checked by hand in a real browser with a temporary demo database: login, filter, select a row, take, clear and escalate a case.
+
+### Design changes
+- The change is saved with the case version that was on the screen, so a conflict is found even though Streamlit reads the case again on every click. After a conflict the note is shown again, so it is not lost.
+- Notes are shown as plain text, never as Markdown, so a note cannot add links or images.
+- The case page shows the signals of the queue's model in a simple table. The evidence panel with bars, the false-positive note and the model comparison are P3.6.
+
+### Obstacles & fixes
+- The browser check showed what `AppTest` cannot: texts that were cut off, and messages at the top while the user is at the bottom. The page was reordered, and messages now appear next to the decision.
+- Streamlit needs pyarrow below 27, so pip changed it from 27.0.0 to 26.0.1. All tests pass with it.
+
+### Known limits
+- Reloading the browser page logs the user out, because Streamlit keeps the login only for the open page.
+- `AppTest` cannot select a table row, so that step is only checked by hand. The search by case ID is tested.
+
+### Next week
+- P3.6 evidence panel and model comparison.
+
+### Spend: $0
