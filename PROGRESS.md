@@ -197,3 +197,24 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Phase 2, starting with P2.1 rule baseline (#9).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.1)
+
+### Completed
+- P2.1 Rule baseline ([#9](https://github.com/yashbedekar07/fraudlens/issues/9), branch `feature/phase-2-models`): `src/fraudlens/models/rules.py` (rankable score, tie-break, which rules fired), `src/fraudlens/eval/ranking.py` (one shared queue order), `scripts/select_models.py` (reads no row after step 500), `docs/model_selection.md` — Yash
+
+### Experiments & results
+- T = 7,500,000, tuned on train only. On calibration: PR-AUC 0.130; all 1,084 frauds are flagged, together with 102,766 legitimate rows.
+- `isFlaggedFraud` flags 2 of 1,084 calibration frauds.
+- Tests in WSL: 108 passed, 0 skipped; ruff clean.
+
+### Design changes
+- None. `amount >= 0.99 * oldbalanceOrg` is used as planned, although it also fires for 90.3% of legitimate TRANSFER/CASH_OUT rows in train.
+
+### Obstacles & fixes
+- The first candidate list ended at the best value, so it was extended to 50 million; the best T is now inside the range.
+
+### Next week
+- P2.2 logistic regression (#10).
+
+### Spend: $0

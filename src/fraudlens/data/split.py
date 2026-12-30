@@ -133,6 +133,23 @@ def assign_periods(steps: pd.Series, config: SplitConfig) -> np.ndarray:
     return idx
 
 
+def require_period(steps: pd.Series, config: SplitConfig, name: str) -> Period:
+    """Raise SplitConfigError unless every step lies in the named period. Used to keep fitting code honest."""
+    period = next((p for p in config.periods if p.name == name), None)
+    if period is None:
+        raise SplitConfigError(f"unknown period {name!r}; periods: {[p.name for p in config.periods]}")
+    values = np.asarray(steps)
+    if len(values) == 0:
+        raise SplitConfigError(f"no rows for period {name!r}")
+    outside = ~((values >= period.start) & (values <= period.end))
+    if outside.any():
+        raise SplitConfigError(
+            f"{int(outside.sum())} rows are outside the {name} period (steps {period.start}-{period.end}); "
+            f"found steps {values[outside].min()}-{values[outside].max()}"
+        )
+    return period
+
+
 def split_frame(df: pd.DataFrame, config: SplitConfig) -> dict[str, pd.DataFrame]:
     """Split df into one frame per period, in config order. Row order inside each period is preserved."""
     if config.split_column not in df.columns:
