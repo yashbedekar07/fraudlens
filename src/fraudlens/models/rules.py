@@ -47,11 +47,15 @@ class RuleBaseline:
     def fired(self, df: pd.DataFrame) -> pd.DataFrame:
         """One True/False column per rule. Other transaction types never fire a rule."""
         risky = df["type"].isin(RISKY_TYPES).to_numpy()
-        amount, balance = df["amount"].to_numpy(), df["oldbalanceOrg"].to_numpy()
+        amount = df["amount"].to_numpy()
+        if self.use_balance:
+            whole_balance = risky & self._about_whole_balance(amount, df["oldbalanceOrg"].to_numpy())
+        else:
+            whole_balance = np.zeros(len(df), dtype=bool)
         return pd.DataFrame(
             {
                 "large_amount": risky & (amount > self.amount_threshold),
-                "takes_whole_balance": risky & self.use_balance & self._about_whole_balance(amount, balance),
+                "takes_whole_balance": whole_balance,
             },
             index=df.index,
         )

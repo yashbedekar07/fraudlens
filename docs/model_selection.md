@@ -127,3 +127,12 @@ Raw scores are turned into a **simulated risk estimate**. Platt fits a line in l
 - For LightGBM the two methods are practically equal, and with the drain features the raw model was already as good.
 - `RiskCalibrator.fit` needs the step of every row and stops with an error if one lies outside the calibration period (tested for train, test and later steps).
 - Isotonic gives many rows the same value, so the queue is always ordered by the raw score.
+
+## 6. Frozen before the test period
+
+All choices above are in [`configs/final_models.yaml`](../configs/final_models.yaml). That file was committed before any test or later row was scored, together with the evaluation settings:
+
+- **Capacities:** 100, 500 and 2,000 reviews per day (24 steps), scaled for incomplete days.
+- **Intervals:** 1,000 draws of 4-step blocks. Test covers only about 4 days, too few to resample whole days.
+- **Costs:** [`configs/costs.yaml`](../configs/costs.yaml). Every value is our own assumption.
+- **Target:** LightGBM `with_drain` against the corrected rule baseline decides the proposal's target. LightGBM `without_drain` against the amount-only rule is the same question without the drain signal.

@@ -48,7 +48,7 @@ The fraud rate rises over time: 0.077% in train, 0.395% in calibration (about 5x
 
 - **Thresholds are chosen on calibration only.** Score calibration (for example Platt or isotonic) and every operating threshold (fixed precision, fixed review capacity) are fitted on the calibration period, never on train. Train's 0.077% prevalence would give badly placed thresholds for the later periods.
 - **Test is used only for final evaluation.** Test is run once per candidate that has already been chosen. Its results are never used to pick features, hyperparameters or thresholds. If something is changed after seeing test, the change and the reason go in `PROGRESS.md`.
-- **Results are reported per period.** Every metric table shows train, calibration, test and later separately, with each period's prevalence next to it. Precision and PR-AUC depend on prevalence, so they are also given as recall at fixed review capacity and as a prevalence-adjusted cost (P2.6). Numbers from periods with different prevalence are never pooled into one headline figure.
+- **Results are reported per period.** Every metric table shows train, calibration, test and later separately, with each period's prevalence next to it. Precision and PR-AUC depend on prevalence, so they are also given as recall at fixed review capacity and as PR-AUC weighted to one common fraud rate (P2.6). Numbers from periods with different prevalence are never pooled into one headline figure.
 - **Later is a drift check, not a second test set.** A drop from test to later is reported as monitoring evidence, not used to retune the model.
 
 ## What the code guarantees

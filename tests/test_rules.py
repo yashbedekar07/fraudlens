@@ -78,7 +78,7 @@ def test_version_without_the_balance_rule_uses_only_type_and_amount():
     rule = RuleBaseline(200.0, use_balance=False)
     assert rule.explain(CASES) == [["large_amount"], ["large_amount"], [], [], [], [], ["large_amount"]]
     # The origin balance must have no influence at all.
-    np.testing.assert_array_equal(rule.score(CASES), rule.score(CASES.assign(oldbalanceOrg=0.0)))
+    np.testing.assert_array_equal(rule.score(CASES), rule.score(CASES.drop(columns="oldbalanceOrg")))
 
 
 def test_tie_break_is_amount_then_row_order():

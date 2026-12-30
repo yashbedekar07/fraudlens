@@ -306,3 +306,27 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P2.6 evaluation library (#14) and P2.8 model registry (#16).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.6, P2.8)
+
+### Completed
+- P2.6 Evaluation library ([#14](https://github.com/yashbedekar07/fraudlens/issues/14), branch `feature/phase-2-models`): `src/fraudlens/eval/` with PR-AUC, recall at 50% and 80% precision, ROC-AUC, Brier score, class balance, review capacities, expected cost and block bootstrap; `configs/costs.yaml` — Yash
+- P2.8 Model registry ([#16](https://github.com/yashbedekar07/fraudlens/issues/16)): `src/fraudlens/models/registry.py`, one folder per model and version with SHA-256, feature registry version and hash, split, training window, metrics, time and git commit. Loading fails if the hash is wrong — Yash
+- **All choices frozen** in `configs/final_models.yaml` before any row of test or later was scored — Yash
+
+### Experiments & results
+- No new results: nothing was scored on test or later.
+- Tests in WSL: 217 passed, 0 skipped; ruff clean.
+
+### Design changes
+- Bootstrap intervals resample blocks of 4 steps, not days, because test covers only about 4 days.
+- The pairs that are compared on cost are frozen too: LightGBM `with_drain` against the corrected rule decides the proposal's target; LightGBM `without_drain` is compared with the amount-only rule.
+- Instead of a "prevalence-adjusted cost" the report gives PR-AUC weighted to one common fraud rate (docs/split.md updated).
+
+### Obstacles & fixes
+- Every unit cost is our own assumption, because PaySim has no cost data. They are labelled as such in the config.
+
+### Next week
+- P2.4 and P2.7: score test once and write the report (#12, #15).
+
+### Spend: $0

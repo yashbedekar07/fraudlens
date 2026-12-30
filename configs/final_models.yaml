@@ -1,0 +1,41 @@
+# FROZEN on 2026-12-30, before any row of the test or later period was scored (P2.1-P2.6).
+#
+# Every value was chosen on train and calibration only; the reasons are in docs/model_selection.md. `make evaluate`
+# reads this file and chooses nothing itself. Do not change a value because of a test result. If a change is
+# needed for another reason, write the reason in PROGRESS.md.
+
+version: 1
+seed: 42
+
+rule_baseline:              # whole-balance rule and amount rule
+  amount_threshold: 100     # tuned on train
+rule_amount_only:           # type and amount only: the fair baseline for the without_drain models
+  amount_threshold: 100     # tuned on train
+
+feature_sets: [with_drain, without_drain]     # defined in configs/feature_registry.yaml, version 3
+
+logistic:
+  class_weight: balanced
+
+lightgbm:
+  params: {num_leaves: 63, min_data_in_leaf: 1000, lambda_l2: 10.0, learning_rate: 0.05}
+  num_rounds: 200
+
+calibration:                # chosen on steps 451-500, fitted again on 401-500
+  logistic: {with_drain: isotonic, without_drain: isotonic}
+  lightgbm: {with_drain: platt, without_drain: platt}
+
+evaluation:
+  capacities_per_day: [100, 500, 2000]
+  precision_targets: [0.5, 0.8]
+  bootstrap:
+    block_steps: 4          # test has only about 4 days, so blocks of steps are drawn, not days
+    draws: 1000
+  # The first pair decides the proposal's target (lower expected cost at all three capacities).
+  # The second is the same question without the drain signal. The third is reported for information.
+  comparisons:
+    - [lightgbm_with_drain, rule_baseline]
+    - [lightgbm_without_drain, rule_amount_only]
+    - [lightgbm_without_drain, rule_baseline]
+    - [logistic_with_drain, rule_baseline]
+    - [logistic_without_drain, rule_amount_only]
