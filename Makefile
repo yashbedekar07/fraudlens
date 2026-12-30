@@ -2,12 +2,16 @@
 
 ifeq ($(OS),Windows_NT)
   PY := .venv/Scripts/python
+else ifdef VIRTUAL_ENV
+  PY := python
+else ifneq ($(wildcard $(HOME)/.venvs/fraudlens/bin/python),)
+  PY := $(HOME)/.venvs/fraudlens/bin/python
 else
   PY := .venv/bin/python
 endif
 PYTHON ?= python
 
-.PHONY: help setup test lint data split fixture
+.PHONY: help setup test lint data split evaluate fixture
 
 help:
 	@echo "make setup    - create .venv and install requirements-dev.txt"
@@ -15,6 +19,7 @@ help:
 	@echo "make lint     - ruff check + ruff format --check (same as CI)"
 	@echo "make data     - download PaySim from Kaggle, verify checksums, write data/processed/paysim.parquet"
 	@echo "make split    - split data/processed/paysim.parquet by step into train/calibration/test/later (configs/splits.yaml)"
+	@echo "make evaluate - train, calibrate and test the frozen models, write docs/evaluation_report.md (about 5 minutes)"
 	@echo "make fixture  - regenerate tests/fixtures/paysim_fixture.csv (no Kaggle needed)"
 
 setup:
@@ -35,6 +40,9 @@ data:
 
 split:
 	$(PY) -m fraudlens.data.split
+
+evaluate:
+	$(PY) scripts/evaluate.py
 
 fixture:
 	$(PY) scripts/make_fixture.py
