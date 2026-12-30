@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stored scores and explanations of six models, versioned policies and the review queue.
 - Login, role checks in every service function, audit log and log redaction.
 - Review workflow with reason codes, escalation, corrections and conflict detection.
-- `make seed-demo` and `make seed-demo-real`.
+- `make seed-demo` and `make seed-demo-real`, and a demo script (`docs/demo.md`).
 - Streamlit screens for login, review queue and case, started with `make app`.
 - Evidence panel with contribution bars, sources and common legitimate reasons, and a comparison of rule, logistic regression and LightGBM.
 - Assistant with four read-only tools, a filter for every answer and a fixed summary when no AI model runs (Ollama, Groq or none).

@@ -97,7 +97,7 @@ After `make seed-demo`, in Ubuntu:
 make app
 ```
 
-From PowerShell: `.\make.ps1 app`. Open http://localhost:8501 and log in with a user from `demo_users.txt`. Ctrl+C stops the app. It only answers on your own computer. Reloading the browser page logs you out; saved decisions stay. Restart the app after `make seed-demo RESET=1`.
+From PowerShell: `.\make.ps1 app`. Open http://localhost:8501 and log in with a user from `demo_users.txt`. Ctrl+C stops the app. It only answers on your own computer. Reloading the browser page logs you out; saved decisions stay. Restart the app after `make seed-demo RESET=1`. A guided tour is in [docs/demo.md](docs/demo.md).
 
 ### Assistant (optional)
 

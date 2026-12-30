@@ -42,6 +42,7 @@ from fraudlens.services.models import register_model, set_policy
 from fraudlens.settings import ENV_FILE, REPO_ROOT, SECRET_KEY, load_settings
 
 PASSWORD_FILE = REPO_ROOT / "demo_users.txt"
+DEMO_FILES = REPO_ROOT / "artifacts" / "demo_files"  # ignored by git
 USERS = {
     "investigator1": "investigator",
     "investigator2": "investigator",
@@ -173,6 +174,23 @@ def _side_files(path: Path) -> list[Path]:
     return [path.with_name(path.name + end) for end in ("-wal", "-shm")]
 
 
+def write_demo_files(folder: Path = DEMO_FILES) -> None:
+    """Two small invented files for docs/demo.md: the day after the demo data, once correct and once with 3 errors."""
+    rows = generate(DEMO_SEED + 1, 400)
+    rows = rows[~invalid_mask(rows)]
+    ranked = rows["type"].isin(["TRANSFER", "CASH_OUT"])
+    good = pd.concat([rows[ranked].head(40), rows[~ranked].head(20)]).sample(frac=1, random_state=DEMO_SEED)
+    good = good.reset_index(drop=True)
+    good["step"] = DEMO_STEPS[1] + 1 + good.index * 24 // len(good)
+    bad = good.astype(object)
+    bad.loc[3, "amount"] = -5
+    bad.loc[10, "type"] = "REFUND"
+    bad.loc[25] = bad.loc[24]
+    folder.mkdir(parents=True, exist_ok=True)
+    good.to_csv(folder / "demo_batch.csv", index=False)
+    bad.to_csv(folder / "demo_batch_with_errors.csv", index=False)
+
+
 def write_passwords(path: Path, passwords: dict[str, str]) -> None:
     lines = [f"{name:15} {USERS[name]:13} {password}" for name, password in passwords.items()]
     path.write_text("\n".join(["username        role          password", *lines, ""]), encoding="utf-8")
@@ -194,6 +212,7 @@ def main(argv: list[str] | None = None) -> int:
     except SeedError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
+    write_demo_files()
     place = sa.make_url(settings.database_url).database
     if result is None:
         print(f"{place} already exists, nothing was changed. To start again: make seed-demo RESET=1")

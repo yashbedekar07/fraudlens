@@ -635,3 +635,14 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - The console of J4, with precision, recall and cost for each setting, is Phase 4. So is J5's monitoring; its model comparison is done (P3.6).
 
 ### Spend: $0
+
+## 2026-12-30 (P3.9 demo script)
+
+### Completed
+- `docs/demo.md`: 11 steps from a file with errors to the audit log, with what to show and what to do if something fails — Yash
+- `make seed-demo` also writes two small invented files for the import, one of them with three errors, to `artifacts/demo_files/` (ignored by git). A test checks that they behave as the script says.
+
+### Not done
+- Nobody except the author has gone through the script on another laptop yet. That is part of P3.11.
+
+### Spend: $0

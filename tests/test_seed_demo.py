@@ -116,3 +116,13 @@ def test_local_files_are_ignored_by_git():
     except OSError:
         pytest.skip("git is not installed")
     assert out.stdout.split() == files, sa.text(out.stderr)
+
+
+def test_demo_files_do_what_the_demo_script_says(app, actors, tmp_path):
+    from fraudlens.services.imports import check_transactions, import_transactions
+
+    seed_demo.write_demo_files(tmp_path)
+    good, bad = ((tmp_path / f"demo_batch{end}.csv").read_bytes() for end in ("", "_with_errors"))
+    report = check_transactions(app, actors["analyst"], bad, "bad.csv")
+    assert [b.row_number for b in report.bad_rows] == [5, 12, 27]
+    assert import_transactions(app, actors["analyst"], good, "good.csv").transactions == 60
