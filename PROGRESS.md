@@ -646,3 +646,13 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Nobody except the author has gone through the script on another laptop yet. That is part of P3.11.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.11 v0.2 prepared)
+
+### Completed
+- `docs/release_notes/v0.2.md` with new functions, demo commands, limits and a checklist before the tag — Yash
+
+### Not done
+- The teach-back, the test on a clean laptop of another member, and the tag. The version stays 0.1.0 until then.
+
+### Spend: $0
