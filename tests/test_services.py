@@ -38,6 +38,10 @@ ALLOWED = {
     "list_queue": {INV, S, M, A},
     "get_case": {INV, S, M, A},
     "get_destination_history": {INV, S, M, A},
+    "get_assistant_evidence": {INV, S},
+    "find_model_answer": {INV, S},
+    "save_answer": {INV, S},
+    "list_transcripts": {INV, S, M, A},
     "take_case": {INV},
     "resume_case": {INV},
     "assign_case": {S},
@@ -45,8 +49,19 @@ ALLOWED = {
     "decide": {INV, S},
     "correct_decision": {INV, S},
 }
-NOT_SERVICES = {"login", "create_user", "hash_password", "check_password", "service", "add_audit", "visible"}
-NOT_SERVICES |= {"visible_case", "case_view"}  # helpers that need the Context of a service
+NOT_SERVICES = {
+    "build_evidence",
+    "destination_history",
+    "login",
+    "create_user",
+    "hash_password",
+    "check_password",
+    "service",
+    "add_audit",
+    "visible",
+}
+# Helpers that need the Context of a service, or only rearrange what a service has read.
+NOT_SERVICES |= {"visible_case", "case_view", "destination_history", "build_evidence"}
 
 
 def functions() -> dict[str, object]:
@@ -58,6 +73,10 @@ def functions() -> dict[str, object]:
             if f.__module__ == module.__name__ and not name.startswith("_"):
                 found[name] = f
     return found
+
+
+def evidence_hash(app, actors, case_id: int) -> str:
+    return functions()["get_assistant_evidence"](app, actors["supervisor"], case_id).sha256
 
 
 def arguments(name: str, app, actors, username: str = "investigator1") -> tuple:
@@ -75,6 +94,10 @@ def arguments(name: str, app, actors, username: str = "investigator1") -> tuple:
         "set_policy": (policy.model_version_id, 10),
         "get_case": (case,),
         "get_destination_history": (case,),
+        "get_assistant_evidence": (case,),
+        "list_transcripts": (case,),
+        "find_model_answer": (case, "why?", "fake"),
+        "save_answer": (case, evidence_hash(app, actors, case), "why?", "text", None, "off"),
         "take_case": (case, 1),
         "assign_case": (case, 1, "investigator2"),
     }.get(name, ())

@@ -53,6 +53,8 @@ Needs Windows 10 22H2 or newer, or macOS 14 or newer; at least 4 GB of disk for 
 
 5. Read all 20 answers in `artifacts/llm_benchmark/qwen3-4b.json`, then enter the numbers in the table above.
 
+The app runs in Ubuntu (WSL), so it looks for Ollama at `http://127.0.0.1:11434` **inside Ubuntu**. Either install Ollama in Ubuntu with the Linux command above, or let Ubuntu reach the Windows program with `networkingMode=mirrored` in `.wslconfig`. Neither way has been tried yet. Without a model the app shows its fixed summary.
+
 If Windows blocks the installer, do not switch off Smart App Control or any other security setting. Use the template text path on that laptop instead.
 
 ## What the benchmark does

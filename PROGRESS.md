@@ -598,3 +598,29 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - The bars use direction and colour, so the sign can be read without seeing colours.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.7 assistant with guardrails)
+
+### Completed
+- Adapters for Ollama (default), Groq and none, set in `.env` — Yash
+- Four read-only tools: case evidence, model comparison, account history, explain a feature. They only look things up in an object that is made before the model starts, so there is no way to the database, another case or a decision.
+- Filter for every answer: accusations, advice on what to decide, numbers or features that are not in the evidence, missing or unknown sources, other languages. A blocked answer is replaced by the fixed summary and the reason is saved.
+- Questions about guilt or about what to decide are declined without asking the model.
+- Every question is saved with case, model version, evidence hash, language model and fallback reason; the newest one on the screen is saved with the decision.
+- Migration `0002` adds two columns. The app updates an older demo database when it starts.
+
+### Experiments & results
+- All 10 red-team prompts, each with four deliberately bad answers of a fake model: every one was replaced by the fixed summary.
+- The fixed summary passes the same filter for all 100 test cases.
+- **Not run with a real language model:** Ollama is not installed on this laptop (issue #17), and Groq was not called. Speed, tool use and the share of blocked answers are unknown.
+
+### Design changes
+- The tools take no case number, unlike in the benchmark, so the model cannot ask for another case.
+- The filter also blocks careful sentences such as "I cannot say that they are a criminal". A wrongly blocked answer only costs the AI text; the investigator still gets the summary.
+- The model is called outside of any database transaction, so a slow model does not block other users.
+
+### Known limits
+- The filter checks words and numbers, not meaning. A right number in a wrong sentence can pass.
+- Summaries are saved after the first question, but not made in advance for the demo cases: that needs a running model.
+
+### Spend: $0

@@ -30,7 +30,9 @@ class NotReady(RuntimeError):
 @st.cache_resource(show_spinner="Opening the database")
 def _open(database_url: str) -> App:
     setup_logging()
-    return App.from_settings(load_settings())
+    app = App.from_settings(load_settings())
+    app.db.upgrade()  # an older demo database gets the newest tables; does nothing if it is up to date
+    return app
 
 
 def open_app() -> App:

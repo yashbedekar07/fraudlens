@@ -24,9 +24,26 @@ def default_database_path() -> Path:
 class Settings:
     database_url: str = field(repr=False)  # can hold a password when it points to PostgreSQL
     id_secret: str = field(repr=False)
+    llm_provider: str = "ollama"  # ollama, groq or none
+    llm_model: str = ""
+    llm_host: str = "http://127.0.0.1:11434"
+    llm_timeout_s: float = 60.0
+    groq_api_key: str = field(default="", repr=False)
 
 
 def load_settings(env_file: Path = ENV_FILE, environ: Mapping[str, str] | None = None) -> Settings:
     values = {**dotenv_values(env_file), **(os.environ if environ is None else environ)}
     url = (values.get(DATABASE_KEY) or "").strip() or f"sqlite:///{default_database_path().as_posix()}"
-    return Settings(database_url=url, id_secret=(values.get(SECRET_KEY) or "").strip())
+
+    def text(key: str, default: str = "") -> str:
+        return (values.get(key) or "").strip() or default
+
+    return Settings(
+        database_url=url,
+        id_secret=text(SECRET_KEY),
+        llm_provider=text("LLM_PROVIDER", "ollama").lower(),
+        llm_model=text("LLM_MODEL"),
+        llm_host=text("LLM_HOST", "http://127.0.0.1:11434"),
+        llm_timeout_s=float(text("LLM_TIMEOUT_S", "60")),
+        groq_api_key=text("GROQ_API_KEY"),
+    )

@@ -13,7 +13,7 @@ FraudLens is a case-investigation workbench for small fraud-operations teams. It
 
 ## Status
 
-**Phase 3B: screens** has started: login, review queue and case page work. The evidence panel, the model comparison and the assistant are next. **Phase 3A: backend** is complete: database, import, scoring, login and roles, decisions and demo data. **Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+**Phase 3B: screens** has started: login, review queue and case page work. So do the evidence panel, the model comparison and the assistant. The assistant has not been tried with a real language model yet. **Phase 3A: backend** is complete: database, import, scoring, login and roles, decisions and demo data. **Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quickstart (Windows)
 
@@ -98,6 +98,18 @@ make app
 ```
 
 From PowerShell: `.\make.ps1 app`. Open http://localhost:8501 and log in with a user from `demo_users.txt`. Ctrl+C stops the app. It only answers on your own computer. Reloading the browser page logs you out; saved decisions stay. Restart the app after `make seed-demo RESET=1`.
+
+### Assistant (optional)
+
+The case page has an assistant that explains the saved evidence. It needs a language model; without one it shows a fixed summary and everything else works the same. Settings are in `.env` (see [.env.example](.env.example)):
+
+| `LLM_PROVIDER` | Meaning |
+|---|---|
+| `ollama` (default) | A model on your own computer. Nothing leaves it. Install steps: [docs/zero_cost_budget.md](docs/zero_cost_budget.md) |
+| `groq` | Groq's free plan. **The evidence of the case is sent to Groq**, without accounts, names or notes. Synthetic data only |
+| `none` | Always the fixed summary |
+
+Every answer passes a filter before it is shown: no accusations, no advice on what to decide, no numbers or features that are not in the evidence. The filter checks words and numbers, not meaning, so an answer can still be wrong.
 
 ## Database
 

@@ -5,7 +5,11 @@ import pandas as pd
 import streamlit as st
 
 from fraudlens import evidence
+from fraudlens.llm.assistant import ask
+from fraudlens.llm.guard import CITATION
+from fraudlens.llm.providers import provider_from
 from fraudlens.services.access import INVESTIGATOR, SUPERVISOR, AccessDenied
+from fraudlens.services.assistant import MAX_QUESTION, list_transcripts
 from fraudlens.services.cases import CaseView, ModelView, get_case, get_destination_history
 from fraudlens.services.decisions import (
     ASSIGNABLE,
@@ -23,6 +27,7 @@ from fraudlens.services.decisions import (
     resume_case,
     take_case,
 )
+from fraudlens.settings import load_settings
 from fraudlens.ui import common
 
 ACTIONS = {
@@ -30,6 +35,19 @@ ACTIONS = {
     "escalated": "Escalate",
     "confirmed_suspicious": "Confirm as suspicious (simulated)",
     "returned": "Return",
+}
+
+QUESTIONS = {
+    "Why was this ranked for review?": "case_ask_why",
+    "What speaks for an innocent explanation?": "case_ask_innocent",
+}
+FALLBACKS = {
+    "off": "No AI model is running, so this is the fixed summary. You can continue as usual.",
+    "timeout": "The AI model took too long, so this is the fixed summary. You can continue as usual.",
+    "limit": "The limit of the free AI plan is reached, so this is the fixed summary. You can continue as usual.",
+    "error": "The AI model did not work, so this is the fixed summary. You can continue as usual.",
+    "blocked": "The answer of the AI model failed a safety check and is not shown. This is the fixed summary.",
+    "declined": "The assistant does not answer questions about guilt or about what to decide.",
 }
 
 app, user = common.open_app(), common.actor()
@@ -47,14 +65,14 @@ def save(done: str, function, *args, note: str = "") -> None:
         common.flash("success", done)
 
 
-def save_decision(case_id: int, row_version: int, explanation_id: int, form: str) -> None:
+def save_decision(case_id: int, row_version: int, explanation_id: int, form: str, transcript_id: int | None) -> None:
     to_status = st.session_state.get(f"{form}_to")
     reason, note = st.session_state.get(f"{form}_reason"), st.session_state.get(f"{form}_note") or ""
     if to_status is None or reason is None:
         common.flash("error", "Not saved: choose a decision and a reason.", note)
         return
     done = f"Saved. Case {case_id} is now: {STATUS_LABELS.get(to_status, to_status)}."
-    save(done, decide, case_id, row_version, to_status, reason, explanation_id, note, note=note)
+    save(done, decide, case_id, row_version, to_status, reason, explanation_id, note, transcript_id, note=note)
 
 
 def save_correction(decision_id: int, row_version: int, form: str) -> None:
@@ -174,7 +192,7 @@ with right:
         )
 
 st.subheader("Why the model ranked it")
-signals, compare = st.tabs(["Evidence", "Compare models"])
+signals, compare, assistant = st.tabs(["Evidence", "Compare models", "Assistant"])
 with signals:
     st.markdown(evidence.summary(model))
     st.altair_chart(contribution_bars(model), alt=f"Contribution of each signal. {evidence.summary(model)}")
@@ -254,6 +272,46 @@ with compare:
     for m in shown:
         st.markdown(f"- {evidence.summary(m)}")
 
+with assistant:
+    transcript_id = None
+    if user.role in (INVESTIGATOR, SUPERVISOR):
+        st.caption(
+            "The assistant reads the saved evidence of this case. It cannot change anything and does not decide. "
+            "Its answers can be wrong: check them against the Evidence tab."
+        )
+        question = None
+        with st.container(horizontal=True):
+            for text, key in QUESTIONS.items():
+                if st.button(text, key=key):
+                    question = text
+        with st.form("case_ask", clear_on_submit=True):
+            typed = st.text_input("Your question about this case", max_chars=MAX_QUESTION, key="case_question")
+            if st.form_submit_button("Ask", key="case_ask_submit") and typed.strip():
+                question = typed
+        if question:
+            settings = load_settings()
+            try:
+                provider = provider_from(settings)
+            except ValueError as error:
+                provider = None
+                st.warning(f"Wrong assistant settings: {error}.")
+            with st.spinner("Reading the evidence"):
+                ask(app, user, case.case_id, question, provider, settings.llm_timeout_s)
+    transcripts = list_transcripts(app, user, case.case_id)
+    if not transcripts:
+        st.markdown("No questions have been asked about this case.")
+    for entry in reversed(transcripts):
+        with st.container(border=True):
+            st.markdown(f"**Question by {entry.author}**")
+            st.text(entry.question)
+            if entry.fallback:
+                st.warning(FALLBACKS[entry.fallback.partition(":")[0]])
+            st.text(CITATION.sub(lambda m: f"[{evidence.feature_label(m[1])}]", entry.answer))  # never as Markdown
+            writer = f"Written by {entry.llm}" if entry.source == "model" else "Fixed text, not written by an AI model"
+            st.caption(f"{writer} · {entry.created_at:%Y-%m-%d %H:%M} UTC · evidence {entry.evidence_sha256[:12]}")
+    if transcripts:
+        transcript_id = transcripts[-1].transcript_id  # the newest one on the screen is saved with the decision
+
 # ----------------------------------------------------------------------------- decisions
 # The version is part of every key, so a changed case always gets an empty form.
 form = f"case_{case.case_id}_{case.row_version}"
@@ -291,7 +349,7 @@ with left:
                 type="primary",
                 key="case_decide",
                 on_click=save_decision,
-                args=(case.case_id, case.row_version, model.explanation_id, form),
+                args=(case.case_id, case.row_version, model.explanation_id, form, transcript_id),
             )
     else:
         st.markdown("There is nothing for you to decide in this status.")

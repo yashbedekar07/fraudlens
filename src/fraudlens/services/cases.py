@@ -213,7 +213,11 @@ def get_case(ctx: Context, case_id: int) -> CaseView:
 @service(INVESTIGATOR, SUPERVISOR, ANALYST, AUDITOR)
 def get_destination_history(ctx: Context, case_id: int, limit: int = 10) -> DestinationHistory:
     """Earlier transactions to the same destination, from strictly earlier steps only."""
-    t = ctx.session.get(Transaction, visible_case(ctx, case_id).transaction_id)
+    return destination_history(ctx, visible_case(ctx, case_id), limit)
+
+
+def destination_history(ctx: Context, case: Case, limit: int = 10) -> DestinationHistory:
+    t = ctx.session.get(Transaction, case.transaction_id)
     known = ctx.session.get(KnownDestination, t.dest_hash)
     earlier = (Transaction.dest_hash == t.dest_hash, Transaction.step < t.step)
     rows = ctx.session.execute(
