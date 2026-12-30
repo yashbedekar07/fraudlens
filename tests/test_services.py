@@ -36,6 +36,11 @@ ALLOWED = {
     "list_audit_log": {S, A},
     "list_queue": {INV, S, M, A},
     "get_case": {INV, S, M, A},
+    "take_case": {INV},
+    "assign_case": {S},
+    "list_investigators": {S},
+    "decide": {INV, S},
+    "correct_decision": {INV, S},
 }
 NOT_SERVICES = {"login", "create_user", "hash_password", "check_password", "service", "add_audit", "visible"}
 NOT_SERVICES |= {"visible_case", "case_view"}  # helpers that need the Context of a service
@@ -52,8 +57,10 @@ def functions() -> dict[str, object]:
     return found
 
 
-def arguments(name: str, app, actors) -> tuple:
+def arguments(name: str, app, actors, username: str = "investigator1") -> tuple:
     """Valid arguments, so an allowed call really succeeds."""
+    if name in ("decide", "correct_decision"):
+        return decision_arguments(name, app, actors, username)
     with app.db.read() as session:
         policy = active_policy(session)
         case = session.scalar(sa.select(Case.id).where(Case.status == "new").limit(1))
@@ -64,7 +71,27 @@ def arguments(name: str, app, actors) -> tuple:
         "register_model": ("rule_baseline",),
         "set_policy": (policy.model_version_id, 10),
         "get_case": (case,),
+        "take_case": (case, 1),
+        "assign_case": (case, 1, "investigator2"),
     }.get(name, ())
+
+
+def decision_arguments(name: str, app, actors, username: str) -> tuple:
+    """A case in the state in which this user can decide, or a decision this user made."""
+    supervisor = username == "supervisor"
+    taker = actors[username if USERS[username] == INV else "investigator1"]
+    call = functions()
+    case = call["list_queue"](app, taker, statuses=["new"]).cases[0]
+    case = call["take_case"](app, taker, case.case_id, case.row_version)
+    shown = case.models[0].explanation_id
+    if supervisor:
+        case = call["decide"](app, taker, case.case_id, case.row_version, "escalated", "new_destination", shown, "why")
+    last = "returned" if supervisor else "cleared"
+    step = (case.case_id, case.row_version, last, "insufficient_evidence", shown, "a note")
+    if name == "decide":
+        return step
+    case = call["decide"](app, actors["supervisor"] if supervisor else taker, *step)
+    return case.history[-1].decision_id, case.row_version, "data_quality_issue", "corrected"
 
 
 def test_every_public_function_has_a_permission_check_and_a_place_in_the_matrix():
@@ -75,7 +102,7 @@ def test_every_public_function_has_a_permission_check_and_a_place_in_the_matrix(
 @pytest.mark.parametrize("username", USERS)
 @pytest.mark.parametrize("name", ALLOWED)
 def test_every_role_against_every_function(full_app, actors, name, username):
-    call, args = functions()[name], arguments(name, full_app, actors)
+    call, args = functions()[name], arguments(name, full_app, actors, username)
     before = audit(full_app)
     if USERS[username] in ALLOWED[name]:
         call(full_app, actors[username], *args)

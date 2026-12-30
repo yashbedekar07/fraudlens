@@ -495,3 +495,25 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P3.8 decisions and escalation.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.8 decisions and escalation)
+
+### Completed
+- P3.8 `src/fraudlens/services/decisions.py`: take, assign, clear, escalate, confirm, return and correct, with six reason codes, a history per case and conflict detection — Yash
+
+### Experiments & results
+- Two people acting on the same case at the same moment, over two database connections, 20 rounds: each time one change was saved, the other person got a conflict error, and no decision was lost or saved twice.
+
+### Design changes
+- Reason code "rapid transfer-then-cash-out" is left out: PaySim has no such chain between accounts.
+- A note is required to escalate and to return a case, so the next person knows why.
+- A correction can change the reason and the note of one's own decision, but not the status.
+- A decision stores the explanation that was on the screen. It fixes the model version.
+
+### Open question
+- "Returned" is a final status, as planned. If the investigator should work on a returned case again, the workflow needs one more step, "Returned -> In review".
+
+### Next week
+- P3.9 seed data and the backend journeys of P3.10.
+
+### Spend: $0

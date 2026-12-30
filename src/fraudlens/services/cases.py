@@ -4,10 +4,23 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 
 import sqlalchemy as sa
+from sqlalchemy.orm import Session
 
-from fraudlens.db.schema import STATUSES, Case, Explanation, ModelVersion, Policy, Score, Transaction, User
+from fraudlens.db.schema import (
+    STATUSES,
+    AuditEntry,
+    Case,
+    Decision,
+    Explanation,
+    ModelVersion,
+    Policy,
+    Score,
+    Transaction,
+    User,
+)
 from fraudlens.scoring.models import active_policy
 from fraudlens.scoring.queue import queue_order
 from fraudlens.services.access import (
@@ -66,6 +79,25 @@ class ModelView:
 
 
 @dataclass(frozen=True)
+class HistoryEntry:
+    """One decision or correction, or the moment a case was taken or assigned."""
+
+    at: datetime
+    author: str
+    action: str  # take_case, assign_case, decide or correct_decision
+    decision_id: int | None = None
+    corrects_id: int | None = None
+    from_status: str | None = None
+    to_status: str | None = None
+    reason_code: str | None = None
+    note: str = ""
+    model: str | None = None
+    policy_version: int | None = None
+    explanation_id: int | None = None
+    assignee: str | None = None
+
+
+@dataclass(frozen=True)
 class CaseView:
     case_id: int
     status: str
@@ -81,6 +113,7 @@ class CaseView:
     policy_version: int
     queue_model_version_id: int  # the model that put this case in the queue
     models: tuple[ModelView, ...]
+    history: tuple[HistoryEntry, ...]  # oldest first
 
 
 def visible(user: User) -> sa.ColumnElement[bool]:
@@ -171,7 +204,51 @@ def case_view(ctx: Context, case: Case) -> CaseView:
         policy_version=policy.version,
         queue_model_version_id=policy.model_version_id,
         models=tuple(_model_view(*row) for row in session.execute(query)),
+        history=_history(session, case.id),
     )
+
+
+def _history(session: Session, case_id: int) -> tuple[HistoryEntry, ...]:
+    """In the order of the audit log, which every change writes to."""
+    decisions = {
+        d.id: (d, f"{m.name} {m.version}", p.version)
+        for d, m, p in session.execute(
+            sa.select(Decision, ModelVersion, Policy)
+            .join(ModelVersion, ModelVersion.id == Decision.model_version_id)
+            .join(Policy, Policy.id == Decision.policy_id)
+            .where(Decision.case_id == case_id)
+        )
+    }
+    entries = session.execute(
+        sa.select(AuditEntry, User.username)
+        .join(User)
+        .where(AuditEntry.entity == "cases", AuditEntry.entity_id == case_id)
+        .order_by(AuditEntry.id)
+    )
+    out = []
+    for entry, author in entries:
+        if "decision_id" not in entry.details:
+            assignee = entry.details.get("assignee", author)
+            out.append(HistoryEntry(entry.at, author, entry.action, to_status="in_review", assignee=assignee))
+            continue
+        d, model, policy = decisions[entry.details["decision_id"]]
+        out.append(
+            HistoryEntry(
+                d.created_at,
+                author,
+                entry.action,
+                d.id,
+                d.corrects_id,
+                d.from_status,
+                d.to_status,
+                d.reason_code,
+                d.note,
+                model,
+                policy,
+                d.explanation_id,
+            )
+        )
+    return tuple(out)
 
 
 def _model_view(model: ModelVersion, score: Score, explanation: Explanation) -> ModelView:
