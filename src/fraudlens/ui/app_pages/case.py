@@ -6,6 +6,7 @@ import streamlit as st
 from fraudlens.services.access import INVESTIGATOR, SUPERVISOR, AccessDenied
 from fraudlens.services.cases import CaseView, get_case, get_destination_history
 from fraudlens.services.decisions import (
+    ASSIGNABLE,
     DECISIONS,
     MAX_NOTE,
     NOTE_REQUIRED,
@@ -17,6 +18,7 @@ from fraudlens.services.decisions import (
     correct_decision,
     decide,
     list_investigators,
+    resume_case,
     take_case,
 )
 from fraudlens.ui import common
@@ -181,6 +183,15 @@ with left:
             on_click=save,
             args=(f"Case {case.case_id} is now assigned to you.", take_case, case.case_id, case.row_version),
         )
+    elif user.role == INVESTIGATOR and case.status == "returned":
+        st.markdown("The supervisor returned this case. The reason is in the history.")
+        st.button(
+            "Review again",
+            type="primary",
+            key="case_resume",
+            on_click=save,
+            args=(f"Case {case.case_id} is in review again.", resume_case, case.case_id, case.row_version),
+        )
     elif options:
         with st.form(f"{form}_decide"):
             st.segmented_control("Decision", options, format_func=ACTIONS.get, key=f"{form}_to")
@@ -197,7 +208,7 @@ with left:
     else:
         st.markdown("There is nothing for you to decide in this status.")
 
-    if user.role == SUPERVISOR and case.status in ("new", "in_review"):
+    if user.role == SUPERVISOR and case.status in ASSIGNABLE:
         with st.form(f"{form}_assign"):
             people = [name for name in list_investigators(app, user) if name != case.assignee]
             st.selectbox("Investigator", people, key=f"{form}_person")
@@ -230,6 +241,8 @@ with right:
                 title = f"{STATUS_LABELS[entry.to_status]} by {entry.author}"
             elif entry.action == "assign_case":
                 title = f"Assigned to {entry.assignee} by {entry.author}"
+            elif entry.action == "resume_case":
+                title = f"Review continued by {entry.author}"
             else:
                 title = f"Taken by {entry.author}"
             old = " (corrected later)" if entry.decision_id in replaced and entry.decision_id else ""

@@ -13,6 +13,7 @@ from conftest import USERS, as_csv
 import fraudlens.services
 from fraudlens.db.schema import AuditEntry, Case, Transaction, User
 from fraudlens.scoring.models import active_policy
+from fraudlens.services import access
 from fraudlens.services.access import (
     SERVICES,
     AccessDenied,
@@ -38,6 +39,7 @@ ALLOWED = {
     "get_case": {INV, S, M, A},
     "get_destination_history": {INV, S, M, A},
     "take_case": {INV},
+    "resume_case": {INV},
     "assign_case": {S},
     "list_investigators": {S},
     "decide": {INV, S},
@@ -60,7 +62,7 @@ def functions() -> dict[str, object]:
 
 def arguments(name: str, app, actors, username: str = "investigator1") -> tuple:
     """Valid arguments, so an allowed call really succeeds."""
-    if name in ("decide", "correct_decision"):
+    if name in ("decide", "correct_decision", "resume_case"):
         return decision_arguments(name, app, actors, username)
     with app.db.read() as session:
         policy = active_policy(session)
@@ -90,6 +92,12 @@ def decision_arguments(name: str, app, actors, username: str) -> tuple:
         case = call["decide"](app, taker, case.case_id, case.row_version, "escalated", "new_destination", shown, "why")
     last = "returned" if supervisor else "cleared"
     step = (case.case_id, case.row_version, last, "insufficient_evidence", shown, "a note")
+    if name == "resume_case":  # only investigators may, so this is their own case after escalation and return
+        boss = actors["supervisor"]
+        if not supervisor:
+            case = call["decide"](app, taker, *step[:2], "escalated", "new_destination", shown, "why")
+        case = call["decide"](app, boss, case.case_id, case.row_version, "returned", "new_destination", shown, "why")
+        return case.case_id, case.row_version
     if name == "decide":
         return step
     case = call["decide"](app, actors["supervisor"] if supervisor else taker, *step)
@@ -234,3 +242,50 @@ def test_a_rejected_import_saves_only_an_audit_entry(full_app, actors, batch):
         functions()["import_transactions"](full_app, actors["analyst"], as_csv(batch), "again.csv")
     assert rows() == before
     assert audit(full_app)[-1].details == {"error": "ImportRejected"}
+
+
+# ----------------------------------------------------------------------------- failed logins
+def actions(app) -> list[str]:
+    with app.db.read() as session:
+        return list(session.scalars(sa.select(AuditEntry.action).order_by(AuditEntry.id)))
+
+
+def test_five_wrong_passwords_lock_the_account_for_15_minutes(app, passwords, monkeypatch):
+    messages = set()
+    for _ in range(access.MAX_FAILED_LOGINS):
+        with pytest.raises(access.LoginFailed) as error:
+            access.login(app, "auditor", "wrong password")
+        messages.add(str(error.value))
+    with pytest.raises(access.LoginFailed) as error:
+        access.login(app, "auditor", passwords["auditor"])  # right, but locked
+    messages.add(str(error.value))
+    with pytest.raises(access.LoginFailed) as error:
+        access.login(app, "nobody", "wrong password")
+    messages.add(str(error.value))
+    assert len(messages) == 1  # nobody learns whether an account exists or is locked
+    assert actions(app)[-7:] == ["login.failed"] * 5 + ["login.locked", "login.failed"]
+    assert access.login(app, "analyst", passwords["analyst"])  # other accounts are not affected
+
+    later = access.utc_now() + access.LOGIN_WAIT
+    monkeypatch.setattr(access, "utc_now", lambda: later)
+    assert access.login(app, "auditor", passwords["auditor"]).username == "auditor"
+
+
+def test_a_successful_login_starts_the_count_again(app, passwords):
+    for _ in range(3):
+        for _ in range(access.MAX_FAILED_LOGINS - 1):
+            with pytest.raises(access.LoginFailed):
+                access.login(app, "auditor", "wrong password")
+        assert access.login(app, "auditor", passwords["auditor"])
+
+
+def test_parallel_guesses_are_all_counted(app, passwords):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def guess(_):
+        with pytest.raises(access.LoginFailed):
+            access.login(app, "auditor", "wrong password")
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(guess, range(8)))
+    assert actions(app).count("login.failed") == 5 and actions(app).count("login.locked") == 3

@@ -5,7 +5,7 @@ scikit-learn
 lightgbm
 shap
 matplotlib    # EDA figures (scripts/eda_report.py)
-pyarrow       # default Parquet engine for scripts/convert_parquet.py
+pyarrow!=25.0.0,<27  # Parquet engine for scripts/convert_parquet.py; the range Streamlit 1.69 accepts
 pyyaml        # configs/*.yaml (temporal split)
 kaggle        # PaySim download (make data); never used in CI
 six           # missing dependency of kaggle 2.x

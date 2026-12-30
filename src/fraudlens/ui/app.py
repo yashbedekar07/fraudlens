@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from fraudlens.services.access import ANALYST, AUDITOR, SUPERVISOR
 from fraudlens.ui import common
 
 
@@ -29,6 +30,31 @@ else:
             help="One transaction with its context, its history and the decisions you can make.",
         ),
     ]
+    # Hiding a page is only for clarity. The services check the role again on every call.
+    if user.role in (ANALYST, SUPERVISOR, AUDITOR):
+        pages += [
+            st.Page(
+                common.IMPORTS_PAGE,
+                title="Imports",
+                icon=":material/upload_file:",
+                help="Imported files. The analyst checks and imports new files here.",
+            ),
+            st.Page(
+                common.MODELS_PAGE,
+                title="Models and policies",
+                icon=":material/tune:",
+                help="Which model versions are registered and which policy ranks the queue.",
+            ),
+        ]
+    if user.role in (SUPERVISOR, AUDITOR):
+        pages.append(
+            st.Page(
+                common.AUDIT_PAGE,
+                title="Audit log",
+                icon=":material/history:",
+                help="Who did what and when. Entries cannot be changed.",
+            )
+        )
 page = st.navigation(pages, position="hidden" if user is None else "sidebar")
 
 if user is not None:

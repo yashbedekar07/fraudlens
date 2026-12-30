@@ -87,7 +87,7 @@ Requirements from the brief are numbered **FR-x**; our extensions are marked **(
 | FR-3 | Rank cases by predicted risk and inspect transaction context | Risk-ranked queue; case page with transaction, account history (past-only) and similar cases |
 | FR-4 | Show feature contributions and calculated values | Evidence panel with per-feature contributions (SHAP / coefficients), raw and derived values, and how each derived value was computed |
 | FR-5 | LLM-supported case exploration | Assistant panel with read-only tools over the case evidence; guardrails in §6.6 |
-| FR-6 | Fictional case review statuses and outcome records | Status workflow `New → In review → Cleared / Escalated → Confirmed / Returned`, all persisted |
+| FR-6 | Fictional case review statuses and outcome records | Status workflow `New → In review → Cleared / Escalated → Confirmed / Returned → In review`, all persisted |
 | FR-7 | Integrated, usable application with validation, recoverable failures, retained state | Single web app backed by a database; every failure path has a defined recovery (§9.4) |
 | FR-8 | Workspace with queues, search/filter, risk ranking, assignment, persistent statuses | Queue view with filters (type, amount band, score band, status, model, period), free-text search on case ID, assign-to-me and supervisor assignment |
 | FR-9 | Prediction-time pipeline that masks post-event / label-revealing columns; separate training, calibration and evaluation periods | Feature availability registry (§6.2) enforced in code, temporal split (§6.3) |
@@ -299,7 +299,7 @@ The assistant helps investigators **navigate and summarise evidence**. It does n
 
 ### 6.7 Review workflow and audit
 
-Statuses: `New → In review → Cleared | Escalated → (supervisor) Confirmed suspicious | Returned for more review`. Reason codes (initial set): unusual amount for account, account drained, new destination, rapid transfer-then-cash-out pattern, consistent with past behaviour, insufficient evidence, data quality issue. Every decision row stores who, when, model version, policy version, the explanation shown and the assistant transcript ID. The table is append-only; corrections are new rows that reference the old one.
+Statuses: `New → In review → Cleared | Escalated → (supervisor) Confirmed suspicious | Returned for more review → In review`. Reason codes (initial set): unusual amount for account, account drained, new destination, rapid transfer-then-cash-out pattern, consistent with past behaviour, insufficient evidence, data quality issue. Every decision row stores who, when, model version, policy version, the explanation shown and the assistant transcript ID. The table is append-only; corrections are new rows that reference the old one.
 
 "Confirmed suspicious" is a simulated escalation outcome. It never triggers an action and never labels the account holder.
 

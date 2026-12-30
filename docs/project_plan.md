@@ -404,7 +404,7 @@ Top available features with value, contribution bar, and **provenance** (from th
 
 ### P3.8 Decisions, reason codes, escalation (FR-6, FR-12) — *Owner: Pankaj (API) + Abhinav (UI)*
 
-Statuses `New → In review → Cleared | Escalated → Confirmed suspicious (simulated) | Returned`. Reason-code taxonomy from proposal §6.7, without "rapid transfer-then-cash-out": PaySim has no such chain between accounts. Each decision stores author, time, model version, policy version, explanation ID, transcript ID, note. Supervisor escalation queue. Optimistic locking with `row_version` (conflict error for the second person). Feedback history visible on the case.
+Statuses `New → In review → Cleared | Escalated → Confirmed suspicious (simulated) | Returned → In review`. Reason-code taxonomy from proposal §6.7, without "rapid transfer-then-cash-out": PaySim has no such chain between accounts. Each decision stores author, time, model version, policy version, explanation ID, transcript ID, note. Supervisor escalation queue. Optimistic locking with `row_version` (conflict error for the second person). Feedback history visible on the case.
 
 ### P3.9 Seed data and demo script — *Owner: Pankaj · Reviewer: Abhinav*
 

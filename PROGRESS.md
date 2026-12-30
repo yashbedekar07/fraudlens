@@ -570,3 +570,18 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P3.6 evidence panel and model comparison.
 
 ### Spend: $0
+
+## 2026-12-30 (gaps before P3.6)
+
+### Completed
+- `main` with the merged PR #39 is in this branch; all 490 tests passed after the merge — Yash
+- "Returned → In review": the assigned investigator can continue a returned case, and the supervisor can give it to someone else.
+- Login limit: five wrong passwords in a row lock the account for 15 minutes, also for the right password. The count comes from the audit log, so a restart does not reset it. The message is the same for a wrong name, a wrong password and a locked account.
+- Imports page: the analyst checks a file, sees every bad row with its reason, then imports and scores it. Supervisor and auditor see the list only.
+- Pages "Models and policies" and "Audit log" to read. The auditor has no button that changes anything.
+- `requirements.txt`: pyarrow is limited to the range that Streamlit 1.69 accepts (below 27, not 25.0.0). Checked with a clean install on Python 3.11: Streamlit 1.69.0 with pyarrow 26.0.1, `pip check` clean, screen tests pass.
+
+### Known limits
+- Anyone who can reach the login page can lock a demo account for 15 minutes. The app only listens on the own computer, so this is accepted for now; an online version needs a limit per address as well.
+
+### Spend: $0

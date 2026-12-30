@@ -20,6 +20,7 @@ from fraudlens.services.decisions import (
     assign_case,
     correct_decision,
     decide,
+    resume_case,
     take_case,
 )
 
@@ -81,7 +82,10 @@ def test_only_the_planned_changes_are_possible(full_app, people, status):
     if status != "new":
         with pytest.raises(NotAllowed):
             take_case(full_app, one, case.case_id, case.row_version)
-    if status not in ("new", "in_review"):
+    if status != "returned":
+        with pytest.raises(NotAllowed):
+            resume_case(full_app, one, case.case_id, case.row_version)
+    if status not in ("new", "in_review", "returned"):
         with pytest.raises(NotAllowed):
             assign_case(full_app, boss, case.case_id, case.row_version, "investigator2")
     assert get_case(full_app, boss, case.case_id) == case  # nothing changed
@@ -235,3 +239,18 @@ def test_two_people_at_the_same_moment_on_two_connections(full_app, people, situ
         assert session.scalar(failed) == rounds  # the refused attempt is on record
     for a in apps:
         a.db.close()
+
+
+def test_a_returned_case_can_be_reviewed_again(full_app, people):
+    one, two, boss = people
+    case = put_into(full_app, people, "returned")
+    with pytest.raises(AccessDenied):
+        resume_case(full_app, two, case.case_id, case.row_version)
+    again = resume_case(full_app, one, case.case_id, case.row_version)
+    assert again.status == "in_review" and again.assignee == "investigator1"
+    assert again.history[-1].action == "resume_case"
+    assert move(full_app, one, again, "cleared").status == "cleared"
+    # The supervisor can also give a returned case to someone else.
+    other = put_into(full_app, people, "returned")
+    moved = assign_case(full_app, boss, other.case_id, other.row_version, "investigator2")
+    assert (moved.status, moved.assignee) == ("in_review", "investigator2")

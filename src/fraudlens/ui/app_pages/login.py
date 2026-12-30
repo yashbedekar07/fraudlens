@@ -14,7 +14,10 @@ if submitted:
     try:
         st.session_state["actor"] = login(common.open_app(), username.strip(), password)
     except LoginFailed:
-        st.error("Wrong username or password.")
+        st.error(
+            "Login failed. The username or password is wrong, or there were too many attempts. After 5 wrong "
+            "passwords an account has to wait 15 minutes."
+        )
     else:
         st.rerun()
 

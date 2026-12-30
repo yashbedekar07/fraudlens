@@ -14,6 +14,7 @@ import logging
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from fraudlens.db.engine import Database
-from fraudlens.db.schema import ROLES, AppState, AuditEntry, User
+from fraudlens.db.schema import ROLES, AppState, AuditEntry, User, utc_now
 from fraudlens.ingest.pseudonyms import Pseudonymizer
 from fraudlens.models.registry import DEFAULT_ROOT
 from fraudlens.settings import Settings
@@ -31,6 +32,8 @@ log = logging.getLogger("fraudlens.services")
 INVESTIGATOR, SUPERVISOR, ANALYST, AUDITOR = ROLES
 SCRYPT = {"n": 2**14, "r": 8, "p": 5}  # OWASP setting for 16 MB
 MIN_PASSWORD_LENGTH = 12
+MAX_FAILED_LOGINS = 5  # wrong passwords in a row, then the account waits
+LOGIN_WAIT = timedelta(minutes=15)
 REGISTRY_KEY = "model_registry"  # in app_state: the folder below artifacts/ with this database's models
 
 
@@ -39,7 +42,7 @@ class AccessDenied(PermissionError):
 
 
 class LoginFailed(PermissionError):
-    """Wrong username or password. The message never says which."""
+    """Wrong username or password, or too many attempts. The message never says which."""
 
 
 @dataclass(frozen=True)
@@ -153,15 +156,31 @@ def _nobody() -> str:
     return hash_password(secrets.token_urlsafe(16))
 
 
+def _is_locked(session: Session, user_id: int) -> bool:
+    """Too many wrong passwords since the last login? Counted in the audit log, so a restart changes nothing."""
+    mine = AuditEntry.user_id == user_id
+    last_login = sa.select(sa.func.coalesce(sa.func.max(AuditEntry.id), 0)).where(mine, AuditEntry.action == "login")
+    failed = sa.select(sa.func.count(AuditEntry.id)).where(
+        mine,
+        AuditEntry.action == "login.failed",
+        AuditEntry.id > last_login.scalar_subquery(),
+        AuditEntry.at > utc_now() - LOGIN_WAIT,
+    )
+    return session.scalar(failed) >= MAX_FAILED_LOGINS
+
+
 def login(app: App, username: str, password: str) -> Actor:
+    """Five wrong passwords in a row lock the account for 15 minutes, also for the right password."""
     with app.db.read() as session:
         user = session.scalar(sa.select(User).where(User.username == username))
     # Unknown users take as long as known ones, so the time does not show which names exist.
     correct = check_password(password, user.password_hash if user else _nobody())
-    accepted = user is not None and user.active and correct
-    with app.db.write() as session:
+    with app.db.write() as session:  # one writer at a time, so parallel guesses are counted one by one
+        locked = user is not None and _is_locked(session, user.id)
+        accepted = user is not None and user.active and correct and not locked
+        action = "login" if accepted else "login.locked" if locked else "login.failed"
         # The typed name is not saved: people sometimes type their password into that field.
-        add_audit(session, user.id if user else None, "login" if accepted else "login.failed")
+        add_audit(session, user.id if user else None, action)
     if not accepted:
         log.warning("login failed")
         raise LoginFailed("wrong username or password")

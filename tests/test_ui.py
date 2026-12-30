@@ -6,11 +6,12 @@ import secrets
 
 import pytest
 import sqlalchemy as sa
-from conftest import ROOT, USERS
+from conftest import ROOT, USERS, as_csv
 from streamlit.testing.v1 import AppTest
 
 from fraudlens.db.schema import AuditEntry, Decision
 from fraudlens.services import cases, decisions
+from fraudlens.services.access import App
 from fraudlens.services.cases import get_case, get_destination_history, list_queue
 from fraudlens.services.decisions import assign_case, decide, take_case
 from fraudlens.services.models import list_policies
@@ -309,3 +310,74 @@ def test_every_action_has_a_button_text():
     source = (ROOT / "src/fraudlens/ui/app_pages/case.py").read_text(encoding="utf-8")
     assert all(f'"{to}": "' in source for _, to in decisions.DECISIONS)
     assert set(common.MODEL_LABELS) == set(__import__("fraudlens.scoring.models", fromlist=["x"]).MODEL_NAMES)
+
+
+# ----------------------------------------------------------------------------- imports, models, audit log
+IMPORTS, MODELS, AUDIT = "app_pages/imports.py", "app_pages/models.py", "app_pages/audit.py"
+PAGES = {
+    "investigator1": {QUEUE, CASE},
+    "analyst": {QUEUE, CASE, IMPORTS, MODELS},
+    "supervisor": {QUEUE, CASE, IMPORTS, MODELS, AUDIT},
+    "auditor": {QUEUE, CASE, IMPORTS, MODELS, AUDIT},
+}
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_each_role_has_its_pages(screen, name):
+    at = screen(name)
+    for page in (QUEUE, CASE, IMPORTS, MODELS, AUDIT):
+        if page in PAGES[name]:
+            ok(at.switch_page(page).run())
+        else:
+            with pytest.raises(ValueError):
+                at.switch_page(page)
+
+
+def test_the_auditor_can_only_read(screen, full_app):
+    at = screen("auditor")
+    for page in (IMPORTS, MODELS, AUDIT):
+        ok(at.switch_page(page).run())
+        assert [b.key for b in at.button] == ["log_out"] and not at.file_uploader
+    log = at.dataframe[0].value
+    assert {"import", "login"} <= set(log["Action"]) and log["Entry"].is_monotonic_decreasing
+    at.multiselect(key="audit_action").set_value(["import"]).run()
+    assert set(ok(at).dataframe[0].value["Action"]) == {"import"}
+
+
+def test_j1_import_page(app, passwords, batch, monkeypatch):
+    """A file with errors first, then the corrected file."""
+    monkeypatch.setenv("FRAUDLENS_DATABASE_URL", str(app.db.url))
+    monkeypatch.setattr(App, "from_settings", classmethod(lambda cls, settings: app))
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    log_in(at, "analyst", passwords["analyst"])
+    at.switch_page(IMPORTS).run()
+    assert "Nothing has been imported yet" in texts(ok(at))
+
+    bad = batch.astype({"amount": object})
+    bad.loc[bad.index[7], "amount"] = -5
+    at.file_uploader[0].upload("bad.csv", as_csv(bad)).run()
+    at.button(key="import_check").click().run()
+    assert ok(at).dataframe[0].value["Row"].tolist() == [9]
+    assert "import_save" not in [b.key for b in at.button]
+
+    at.file_uploader[0].upload("good.csv", as_csv(batch)).run()
+    assert "import_save" not in [b.key for b in ok(at).button]  # a new file must be checked again
+    at.button(key="import_check").click().run()
+    assert "isFraud" in "".join(i.value for i in ok(at).info)
+    at.button(key="import_save").click().run()
+    assert "opened 100 cases" in ok(at).success[0].value
+    row = at.dataframe[0].value.iloc[0]
+    assert (row["File"], row["Transactions"], row["Cases"]) == ("good.csv", 1500, 100)
+
+
+def test_returned_case_on_the_screen(screen, full_app, actors):
+    one, boss = actors["investigator1"], actors["supervisor"]
+    case = top(full_app, one)
+    case = take_case(full_app, one, case.case_id, case.row_version)
+    case = decide(
+        full_app, one, case.case_id, case.row_version, "escalated", "new_destination", shown(case), "please look"
+    )
+    decide(full_app, boss, case.case_id, case.row_version, "returned", "insufficient_evidence", shown(case), "more")
+    at = open_case(screen("investigator1"), case.case_id)
+    at.button(key="case_resume").click().run()
+    assert metric(ok(at), "Status") == "In review" and "Review continued by investigator1" in texts(at)

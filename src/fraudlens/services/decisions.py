@@ -2,7 +2,7 @@
 
     new -> in_review -> cleared
                      -> escalated -> confirmed_suspicious (simulated)
-                                  -> returned
+                                  -> returned -> in_review
 
 Every other change is refused. "Confirmed suspicious" is a simulated outcome about a transaction. It triggers no
 action and says nothing about the account holder.
@@ -36,13 +36,15 @@ REASONS = {
     "data_quality_issue": "Data quality issue",
 }  # "Rapid transfer-then-cash-out" is left out: PaySim has no such chain between accounts.
 
-# (from, to) -> who decides. new -> in_review is not a decision; it happens in take_case and assign_case.
+# (from, to) -> who decides. Moving to in_review is not a decision; it happens in take_case, resume_case and
+# assign_case.
 DECISIONS = {
     ("in_review", "cleared"): INVESTIGATOR,
     ("in_review", "escalated"): INVESTIGATOR,
     ("escalated", "confirmed_suspicious"): SUPERVISOR,
     ("escalated", "returned"): SUPERVISOR,
 }
+ASSIGNABLE = ("new", "in_review", "returned")
 NOTE_REQUIRED = ("escalated", "returned")  # the next person must know why
 MAX_NOTE = 2000
 
@@ -96,12 +98,23 @@ def take_case(ctx: Context, case_id: int, row_version: int) -> CaseView:
     return case_view(ctx, case)
 
 
+@service(INVESTIGATOR, writes=True)
+def resume_case(ctx: Context, case_id: int, row_version: int) -> CaseView:
+    """The assigned investigator works again on a case the supervisor returned."""
+    case = _open_for_change(ctx, case_id, row_version)
+    if case.status != "returned":
+        raise NotAllowed("only a returned case can be reviewed again")
+    _change(ctx, case, status="in_review")
+    ctx.audit("resume_case", "cases", case.id)
+    return case_view(ctx, case)
+
+
 @service(SUPERVISOR, writes=True)
 def assign_case(ctx: Context, case_id: int, row_version: int, username: str) -> CaseView:
-    """A supervisor gives a new case, or one in review, to an investigator."""
+    """A supervisor gives a new or returned case, or one in review, to an investigator."""
     case = _open_for_change(ctx, case_id, row_version)
-    if case.status not in ("new", "in_review"):
-        raise NotAllowed("only a new case or a case in review can be assigned")
+    if case.status not in ASSIGNABLE:
+        raise NotAllowed("only a new or returned case, or one in review, can be assigned")
     person = ctx.session.scalar(sa.select(User).filter_by(username=username, role=INVESTIGATOR, active=True))
     if person is None:
         raise NotAllowed("cases can only be assigned to an active investigator")

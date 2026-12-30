@@ -85,7 +85,7 @@ class HistoryEntry:
 
     at: datetime
     author: str
-    action: str  # take_case, assign_case, decide or correct_decision
+    action: str  # take_case, resume_case, assign_case, decide or correct_decision
     decision_id: int | None = None
     corrects_id: int | None = None
     from_status: str | None = None

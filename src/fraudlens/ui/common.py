@@ -14,6 +14,7 @@ from fraudlens.services.access import Actor, App
 from fraudlens.settings import load_settings
 
 QUEUE_PAGE, CASE_PAGE = "app_pages/queue.py", "app_pages/case.py"
+IMPORTS_PAGE, MODELS_PAGE, AUDIT_PAGE = "app_pages/imports.py", "app_pages/models.py", "app_pages/audit.py"
 
 BANNER = (
     "**Simulated risk estimate, not an allegation.** All data is synthetic. A score describes a transaction and "
