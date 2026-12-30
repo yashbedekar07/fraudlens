@@ -681,3 +681,24 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - New test: an instruction hidden in a case note never reaches the model, and an answer that follows it anyway is blocked.
 
 ### Spend: $0
+
+## 2026-12-30 (Phase 3B, online version)
+
+### Completed
+- The app can start on Streamlit Community Cloud: `src/fraudlens/ui/online_app.py` takes the five passwords from the Streamlit secrets, makes a new synthetic database at every start and uses no AI model. **Not deployed.** — Yash
+- Every page of the online version says that decisions and imports are reset when the app restarts.
+- [docs/deployment.md](docs/deployment.md) has the clicks, limits and sources (official Streamlit pages, read on 2026-12-30).
+
+### Experiments & results
+- Started from a copy without an installed package: login page after 3 seconds, 336 MB of memory (laptop, one visitor).
+
+### Design changes
+- `make app` now sets the address `localhost` itself. It is no longer in `.streamlit/config.toml`, because the hosting service reads that file too.
+
+### Obstacles & fixes
+- LightGBM needs the system library `libgomp1`; `packages.txt` asks the hosting service to install it.
+
+### Next
+- Clean copy, load times, browser test of the import and screenshots.
+
+### Spend: $0

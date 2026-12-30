@@ -12,7 +12,7 @@ Checked on 2026-12-30 on the linked pages, unless another date is given.
 | Local AI model (candidate) | `qwen3:4b` | 2.5 GB download, Apache 2.0 licence, supports tools | [ollama.com/library/qwen3:4b](https://ollama.com/library/qwen3:4b) |
 | Local AI model (alternative) | `llama3.2:3b` | 2.0 GB download, Llama 3.2 Community License (has extra conditions), supports tools | [ollama.com/library/llama3.2:3b](https://ollama.com/library/llama3.2:3b) |
 | CI | GitHub Actions | Standard GitHub-hosted runners are free in public repositories, and ours is public | [docs.github.com](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
-| App hosting (Phase 3, still to decide) | Streamlit Community Cloud | Free. Limits given "as of February 2024": up to 2.7 GB memory and 2 CPU cores; apps sleep after 12 hours without visitors; limits can change without notice | [docs.streamlit.io](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app) |
+| App hosting (prepared, not deployed) | Streamlit Community Cloud | Free. Limits given "as of February 2024": 690 MB to 2.7 GB memory and 2 CPU cores; apps sleep after 12 hours without visitors; limits can change without notice | [docs.streamlit.io](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app) |
 | Hosted AI (optional, not used) | Groq free plan | **Free-plan numbers not confirmed:** the public page showed Developer-plan limits. Check the limits page of the account before using it | [console.groq.com](https://console.groq.com/docs/rate-limits) |
 | Data | PaySim on Kaggle, free account | CC BY-SA 4.0 (checked 2026-12-17, see [data/README.md](../data/README.md)) | [data/README.md](../data/README.md) |
 | Python libraries | pandas, NumPy, scikit-learn, LightGBM, SHAP, matplotlib, pyarrow, pytest, ruff | Open source, installed with pip | [requirements.txt](../requirements.txt) |
@@ -26,7 +26,7 @@ Checked on 2026-12-30 on the linked pages, unless another date is given.
 | Pankaj | to confirm | to confirm | not used yet |
 | Abhinav | to confirm | to confirm | not used yet |
 
-A hosted free app cannot run a 4B model in 2.7 GB of memory. So the assistant works on a laptop with Ollama, and a hosted demo needs the template text without a model.
+A hosted free app cannot run a 4B model in 2.7 GB of memory. So the assistant works on a laptop with Ollama, and the online demo shows the fixed summary without a model ([deployment.md](deployment.md)).
 
 ## Local AI model: measured results
 

@@ -1,4 +1,4 @@
-"""Start of the app: `make app`, or `streamlit run src/fraudlens/ui/app.py`."""
+"""Start of the app: `make app`. It makes the app answer only on this computer. Online: online_app.py."""
 
 import streamlit as st
 
@@ -75,6 +75,8 @@ try:
 except NotReady as error:
     st.error(str(error))
     st.stop()
+if common.is_online():
+    st.info(common.ONLINE_NOTICE, icon=":material/cloud:")
 
 try:
     page.run()

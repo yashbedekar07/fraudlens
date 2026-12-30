@@ -15,6 +15,7 @@ import os
 import secrets
 import sys
 import time
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 
@@ -105,8 +106,9 @@ def real_history_and_batch(path: Path, steps: int) -> tuple[pd.DataFrame, pd.Dat
 def seed(
     database_url: str,
     secret: str,
-    password_file: Path,
+    password_file: Path | None,
     *,
+    passwords: Mapping[str, str] | None = None,
     real: bool = False,
     reset: bool = False,
     data: Path = DEFAULT_INPUT,
@@ -114,7 +116,10 @@ def seed(
     real_root: Path = DEFAULT_ROOT,
     steps: int = REAL_STEPS,
 ) -> ImportResult | None:
-    """Build the database in a new file and move it into place at the end. None if there already is one."""
+    """Build the database in a new file and move it into place at the end. None if there already is one.
+
+    Without `passwords` they are random and written to `password_file`. The online demo passes its own.
+    """
     url = sa.make_url(database_url)
     if url.get_backend_name() != "sqlite" or not url.database:
         raise SeedError("the demo can only be created in an SQLite file")
@@ -143,7 +148,7 @@ def seed(
     try:
         db.upgrade()
         app = App(db, Pseudonymizer(secret), root)
-        passwords = {name: secrets.token_urlsafe(12) for name in USERS}
+        passwords = dict(passwords or {name: secrets.token_urlsafe(12) for name in USERS})
         with db.write() as session:
             users = {n: create_user(session, n, passwords[n], role) for n, role in USERS.items()}
             actors = {n: Actor(u.id, n, u.role) for n, u in users.items()}
@@ -165,7 +170,8 @@ def seed(
         with_wal.close()
         target.rename(old)
         print(f"the old database is now {old}")
-    write_passwords(password_file, passwords)
+    if password_file is not None:
+        write_passwords(password_file, passwords)
     os.replace(building, target)
     return result
 

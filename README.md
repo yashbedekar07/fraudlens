@@ -99,6 +99,10 @@ make app
 
 From PowerShell: `.\make.ps1 app`. Open http://localhost:8501 and log in with a user from `demo_users.txt`. Ctrl+C stops the app. It only answers on your own computer. Reloading the browser page logs you out; saved decisions stay. Restart the app after `make seed-demo RESET=1`. A guided tour is in [docs/demo.md](docs/demo.md).
 
+### Online demo (not deployed yet)
+
+The app can also start on Streamlit Community Cloud with synthetic data, demo models and no AI model. All decisions are reset when it restarts. The steps are in [docs/deployment.md](docs/deployment.md).
+
 ### Assistant (optional)
 
 The case page has an assistant that explains the saved evidence. By default no language model is used: it shows a fixed summary, and everything else works the same. Settings are in `.env` (see [.env.example](.env.example)):

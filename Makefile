@@ -57,4 +57,4 @@ seed-demo-real:
 	$(PY) scripts/seed_demo.py --real $(if $(RESET),--reset)
 
 app:
-	$(PY) -m streamlit run src/fraudlens/ui/app.py
+	$(PY) -m streamlit run src/fraudlens/ui/app.py --server.address localhost

@@ -59,8 +59,9 @@ class App:
     registry_root: Path = DEFAULT_ROOT
 
     @classmethod
-    def from_settings(cls, settings: Settings, artifacts: Path = DEFAULT_ROOT.parent) -> App:
+    def from_settings(cls, settings: Settings, artifacts: Path | None = None) -> App:
         """Open an existing database. It knows whether it was made with the demo models or the real ones."""
+        artifacts = artifacts or settings.artifacts_dir or DEFAULT_ROOT.parent
         db = Database(settings.database_url)
         with db.read() as session:
             folder = session.get(AppState, REGISTRY_KEY)

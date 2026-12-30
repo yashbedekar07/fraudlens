@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tests that labels, masked fields and Python errors appear on no screen, and that screen code has no SQL and no role checks.
 - Pages for imports, models and policies, and the audit log, shown by role.
 - Returned cases can be reviewed again; five wrong passwords lock a username for 15 minutes, also if it does not exist.
+- Online version for Streamlit Community Cloud, prepared but not deployed: synthetic data, no AI model, passwords from the secrets, and a notice that everything is reset at a restart (`docs/deployment.md`).
 
 ### Changed
 - SQLite instead of PostgreSQL in Docker, a Python service layer instead of FastAPI and JWT, Streamlit's `AppTest` instead of Playwright, no Docker Compose (`docs/proposal.md`).

@@ -110,7 +110,15 @@ def test_env_file_gets_a_key_once_and_keeps_other_lines(tmp_path, monkeypatch):
 def test_local_files_are_ignored_by_git():
     if not (ROOT / ".git").exists():
         pytest.skip("not a git checkout")
-    files = ["demo_users.txt", ".env", "fraudlens.db", "x.db-wal", "x.sqlite3", "artifacts/demo_registry/a.joblib"]
+    files = [
+        "demo_users.txt",
+        ".env",
+        ".streamlit/secrets.toml",
+        "fraudlens.db",
+        "x.db-wal",
+        "x.sqlite3",
+        "artifacts/demo_registry/a.joblib",
+    ]
     try:
         out = subprocess.run(["git", "check-ignore", *files], cwd=ROOT, capture_output=True, text=True, check=False)
     except OSError:

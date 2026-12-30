@@ -18,6 +18,7 @@ log = logging.getLogger("fraudlens.ui")
 QUEUE_PAGE, CASE_PAGE = "app_pages/queue.py", "app_pages/case.py"
 IMPORTS_PAGE, MODELS_PAGE, AUDIT_PAGE = "app_pages/imports.py", "app_pages/models.py", "app_pages/audit.py"
 
+ONLINE_NOTICE = "**Online demo.** All decisions and imports are reset when the app restarts. Upload only invented data."
 UNEXPECTED = "Something went wrong, and this action was not completed. Reload the page and log in again to go on."
 BANNER = (
     "**Simulated risk estimate, not an allegation.** All data is synthetic. A score describes a transaction and "
@@ -39,6 +40,10 @@ def open_app() -> App:
         raise NotReady(str(error)) from error
     App.check(settings)
     return _open(settings.database_url)
+
+
+def is_online() -> bool:
+    return load_settings().online
 
 
 def report_unexpected(where: str) -> str:

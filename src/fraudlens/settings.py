@@ -13,6 +13,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = REPO_ROOT / ".env"
 DATABASE_KEY = "FRAUDLENS_DATABASE_URL"  # pragma: allowlist secret
 SECRET_KEY = "FRAUDLENS_ID_SECRET"  # pragma: allowlist secret
+ARTIFACTS_KEY = "FRAUDLENS_ARTIFACTS_DIR"
+ONLINE_KEY = "FRAUDLENS_ONLINE"
 
 
 def default_database_path() -> Path:
@@ -33,6 +35,8 @@ class Settings:
     llm_host: str = "http://127.0.0.1:11434"
     llm_timeout_s: float = 60.0
     groq_api_key: str = field(default="", repr=False)
+    artifacts_dir: Path | None = None  # folder with the model registries; None: artifacts/ in the repository
+    online: bool = False  # the public demo, whose database is made again at every start
 
 
 def load_settings(env_file: Path = ENV_FILE, environ: Mapping[str, str] | None = None) -> Settings:
@@ -54,4 +58,6 @@ def load_settings(env_file: Path = ENV_FILE, environ: Mapping[str, str] | None =
         llm_host=text("LLM_HOST", "http://127.0.0.1:11434"),
         llm_timeout_s=timeout,
         groq_api_key=text("GROQ_API_KEY"),
+        artifacts_dir=Path(text(ARTIFACTS_KEY)) if text(ARTIFACTS_KEY) else None,
+        online=text(ONLINE_KEY) == "1",
     )

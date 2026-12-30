@@ -22,5 +22,7 @@ if submitted:
         st.rerun()
 
 st.caption(
-    "The demo usernames and passwords are in `demo_users.txt` in the project folder of the computer that runs it."
+    "Ask the project team for a demo username and password."
+    if common.is_online()
+    else "The demo usernames and passwords are in `demo_users.txt` in the project folder of the computer that runs it."
 )
