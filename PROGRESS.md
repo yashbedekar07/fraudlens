@@ -624,3 +624,14 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Summaries are saved after the first question, but not made in advance for the demo cases: that needs a running model.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.10 journey tests J1 to J4)
+
+### Completed
+- J1, J2, J3, J6a, J6b and J6c run through the backend and through the screens (`AppTest`). J1 through the screens is the import page with a bad file and then the corrected one — Yash
+- J4 started in the backend: the supervisor sets a new policy, the queue gets the order of the new model, the next import uses the new capacity, and every case still shows the policy that opened it. Other roles are refused.
+
+### Not done
+- The console of J4, with precision, recall and cost for each setting, is Phase 4. So is J5's monitoring; its model comparison is done (P3.6).
+
+### Spend: $0
