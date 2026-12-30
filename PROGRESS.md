@@ -702,3 +702,19 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Clean copy, load times, browser test of the import and screenshots.
 
 ### Spend: $0
+
+## 2026-12-30 (Phase 3B, demo checks)
+
+### Completed
+- Clean copy: a new folder, a new home folder and a new Python environment. `.\make.ps1 seed-demo` and `.\make.ps1 app` both worked; they call `make` in WSL. Same laptop, so the test by another member is still open — Yash
+- Import form in a real browser: the file with errors showed rows 5, 12 and 27 and no import button; the good file gave 60 transactions, 6 models and 60 cases.
+- Ten screenshots in `docs/figures/app`, synthetic data only.
+
+### Experiments & results
+- Queue: median 0.12 s, slowest 0.13 s (target under 1 s). Case page: median 0.16 s, slowest 0.53 s (target under 2 s). 20 runs each, 1,000 cases, without the drawing time of the browser.
+- The one skipped test in local checks is `test_local_files_are_ignored_by_git`. It asks git, and the checks run on an exported copy without a git folder. It runs in the repository itself and in CI.
+
+### Problems and solutions
+- The first clean-copy run used the main project folder by mistake and created a demo database there. It contained no logins or decisions and was removed; the real models were not touched.
+
+### Spend: $0
