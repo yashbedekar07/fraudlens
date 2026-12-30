@@ -392,3 +392,23 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Merge Phase 2, run the local AI benchmark on three laptops (#17), publish v0.1 on 2027-01-10, start P3.1.
 
 ### Spend: $0
+
+## 2026-12-30 (Phase 3A: design changes)
+
+### Completed
+- Design changes for Phase 3 recorded in `docs/proposal.md` and `docs/project_plan.md`, with reason and downside of each (branch `feature/phase-3a-backend`) — Yash
+
+### Design changes
+- SQLite instead of PostgreSQL in Docker. Downside: one writer at a time and no grants, so append-only rests on triggers. The code stays portable to PostgreSQL.
+- A Python service layer called by Streamlit instead of FastAPI and JWT. Downside: other programs cannot use the backend, and every function must check permissions itself.
+- Streamlit's `AppTest` instead of Playwright. Downside: no real browser, so layout must be checked by hand.
+- No `docker compose`. Downside: each laptop needs the WSL setup.
+
+### Experiments & results
+- SQLite on `/mnt/d` against the WSL home folder: 500,000 inserted rows took 3 to 10 seconds against 0.3 seconds; 300 times open and read took 2.6 seconds against 0.01. The database file will be in the home folder.
+- Tests in WSL: 242 passed, 0 skipped; ruff clean.
+
+### Next week
+- P3.1 database.
+
+### Spend: $0

@@ -16,7 +16,7 @@
 
 ## Design changes since version 1.1
 
-Recorded on 2026-12-29. The text below this section is still version 1.1 (as is the Word copy), so where they disagree, this table is right.
+Recorded on 2026-12-29 and 2026-12-30. The text below this section is still version 1.1 (as is the Word copy), so where they disagree, this table is right.
 
 | Change | Before (v1.1) | Now | Sections affected |
 |---|---|---|---|
@@ -24,7 +24,18 @@ Recorded on 2026-12-29. The text below this section is still version 1.1 (as is 
 | Local environment | Docker and `docker compose up` | **WSL (Ubuntu)** for all Python work, git on Windows. No Docker | NFR-9, NFR-12, §5.2, §7, §7.2, §10 (week 8), §13 |
 | UI and deployment | React + Vite + TypeScript, Streamlit only as a fallback | **Streamlit** for the UI and the deployment | §5.2, §7, §7.2, §12, §13 |
 
-Nothing has been built for these changes yet, apart from the WSL setup steps in the README. To decide before the backend and UI work starts: how the database runs without Docker (v1.1 plans PostgreSQL in Docker), where Streamlit is deployed at no cost, and what replaces the frontend tests that assumed React (Vitest, Playwright).
+**Added on 2026-12-30, before Phase 3 (backend):**
+
+| Change | Before (v1.1) | Now | Reason | Downside |
+|---|---|---|---|---|
+| Database | PostgreSQL in Docker | **SQLite**, one file outside the repository. The code uses SQLAlchemy and Alembic and stays portable to PostgreSQL for the online version | No Docker, nothing to install, and every teammate can start with one command | One writer at a time, and no database users or grants. Append-only rests on triggers, which someone with access to the file could remove. The PostgreSQL version is not tested yet |
+| Backend | FastAPI, REST and JWT | **A Python service layer** that Streamlit calls directly. Every service function checks the user's role itself | Streamlit runs on the server and needs no separate API. One process less to start, secure and test | Other programs cannot use the backend. No network boundary protects the data, so the permission checks depend on every function having them; a test makes sure of that |
+| Journey tests | Playwright | **Streamlit's `AppTest`** and tests of the service layer | No browser and no Node.js needed; fast and free in CI | No real browser: layout, styling and browser-only errors are not tested and must be checked by hand |
+| Startup | `docker compose up` | `make seed-demo`, later one command for the app | Follows from the changes above | Each laptop needs the WSL setup from the README. Different versions of Python or packages can behave differently |
+
+Sections affected: NFR-6, NFR-9, §5, §5.2, §6.7 (append-only without grants), §7, §7.2, §8, §9.1, §10. Where the text says "API returns 403/409", the service layer raises an access error or a conflict error.
+
+Still to decide: where Streamlit and PostgreSQL run online at no cost.
 
 ---
 
