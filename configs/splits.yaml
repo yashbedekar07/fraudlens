@@ -1,0 +1,27 @@
+# Temporal split of PaySim by `step` (one simulated hour, 1-743). P1.3, issue #6.
+#
+# Rules enforced by src/fraudlens/data/split.py:
+#   - periods are listed in time order, each with start <= end (both inclusive);
+#   - each period starts exactly one step after the previous one ends (no gaps, no overlap);
+#   - every row's step must fall in exactly one period; rows are never shuffled.
+#
+# Why these boundaries and how each period is used: docs/split.md.
+
+split_column: step
+min_period_fraud:            # acceptance target: at least this many frauds per period
+  calibration: 300
+  test: 300
+
+periods:
+  - name: train              # fit models
+    start: 1
+    end: 400
+  - name: calibration        # choose thresholds and calibrate scores (never train)
+    start: 401
+    end: 500
+  - name: test               # final evaluation only
+    start: 501
+    end: 600
+  - name: later              # held-out snapshots after test (monitoring / drift)
+    start: 601
+    end: 743

@@ -28,7 +28,7 @@ DEFAULT_FIG_DIR = REPO_ROOT / "docs" / "figures" / "eda"
 
 STEP_SPLIT_PROBE = 400  # the proposal's tentative end of the training period
 # Proposal §6.3 periods, marked "[assumption, fix after EDA]"; measured here, decided in P1.3.
-PROPOSED_PERIODS = [("train", 1, 400), ("calibration", 401, 500), ("test", 501, 600), ("later snapshots", 601, 744)]
+PROPOSED_PERIODS = [("train", 1, 400), ("calibration", 401, 500), ("test", 501, 600), ("later snapshots", 601, 743)]
 MIN_PERIOD_FRAUD = 300  # P1.3 acceptance target for calibration and test
 FLAG_THRESHOLD = 200_000.0
 CENT = 0.01
@@ -366,7 +366,7 @@ def findings(s: dict) -> list[str]:
             f"{fmt_int(per.loc['test', 'fraud'])}), so the risk in gap G5 is prevalence shift, not a tiny test set"
         )
         + ". Report prevalence per period, calibrate on the calibration period (not train), and give a "
-        "prevalence-adjusted cost."
+        "prevalence-adjusted cost (decided in [split.md](split.md))."
     )
     if s["night_fraud_rate"] > 2 * s["day_fraud_rate"]:
         f.append(
@@ -557,6 +557,9 @@ def render_markdown(s: dict, figs: dict[str, Path], md_path: Path, source: str) 
                 fraud_rate=lambda d: d["fraud_rate"].map(lambda x: pct(x, 3)),
             )
         ),
+        "",
+        "P1.3 adopted these boundaries in `configs/splits.yaml`. The split, the fraud counts per period and how the "
+        "prevalence shift is handled are in [split.md](split.md).",
         "",
         f"Hours 0-6: {pct(s['night_share_rows'], 1)} of rows, fraud rate {pct(s['night_fraud_rate'], 2)}; "
         f"other hours: {pct(s['day_fraud_rate'], 3)}.",

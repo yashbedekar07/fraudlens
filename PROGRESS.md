@@ -89,3 +89,25 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P1.3 temporal split (#6), P1.4 feature registry and leakage-safe builder (#7).
 
 ### Spend: $0
+
+## 2026-12-26 (P1.3)
+
+### Completed
+- P1.3 Temporal split ([#6](https://github.com/yashbedekar07/fraudlens/issues/6), branch `feature/6-time-split`, committed locally, not pushed yet): `configs/splits.yaml` (train 1-400, calibration 401-500, test 501-600, later 601-743), `src/fraudlens/data/split.py` (split by `step` only, no shuffling, rejects overlaps, gaps, wrong order and out-of-range steps), `make split` / `.\make.ps1 split`, `docs/split.md` linked from `docs/eda.md`, fixture-only tests — Yash
+
+### Experiments & results
+- Full PaySim through `split_frame`: train 5,787,030 rows / 4,477 fraud (0.077%), calibration 274,777 / 1,084 (0.395%), test 197,240 / 1,052 (0.533%), later 103,573 / 1,600 (1.545%); rows add up to 6,362,620.
+- Calibration and test both clear the 300-fraud target. Shifting the boundaries by ±50 steps keeps both above 1,000 frauds but does not remove the prevalence shift, so the proposal's boundaries stay.
+- Tests: 43 passed, 3 skipped locally (Parquet tests, see below); ruff clean.
+
+### Design changes
+- Thresholds and score calibration are fitted on calibration only; test is final evaluation only; every metric is reported per period with its prevalence; `later` is a drift snapshot, never used for model selection.
+- `pyyaml` added to requirements. EDA table corrected to "later 601-743" (PaySim's last step is 743; counts unchanged).
+
+### Obstacles & fixes
+- Windows Application Control now blocks pyarrow's Parquet DLL (`_parquet.pyd`), which worked on 2026-12-18. `data/processed/{train,calibration,test,later}.parquet` could not be written locally, and `docs/eda.md` was edited to match `eda_report.py` instead of being regenerated. The split numbers were computed with the same code from the raw CSV. Parquet tests skip locally with a reason and always run in CI (`CI=true`). Docker Desktop did not start, so it could not be used instead.
+
+### Next week
+- Run `make split` where Parquet loads (CI image or Docker), then P1.4 feature registry and leakage-safe builder (#7).
+
+### Spend: $0
