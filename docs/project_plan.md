@@ -302,7 +302,7 @@ features:
 
 ### P2.1 ★ Rule baseline — *Owner: Abhinav · Reviewer: Yash*
 
-`fraudlens/models/rules.py`: `type ∈ {TRANSFER, CASH_OUT}` AND (`amount > T` OR `amount ≥ 0.99 × oldbalanceOrg`); tune `T` on **train only**. Output a score (number of rules fired, or a ranked score) so it can be ranked at capacity. Report `isFlaggedFraud` as a second reference rule. Explanation = which rule fired.
+`fraudlens/models/rules.py`: `type ∈ {TRANSFER, CASH_OUT}` AND (`amount > T` OR (`oldbalanceOrg > 0` AND `0.99 × oldbalanceOrg ≤ amount ≤ 1.01 × oldbalanceOrg`)); tune `T` on **train only**. *(Corrected 2026-12-30: the first version, `amount ≥ 0.99 × oldbalanceOrg`, fired on 90% of legitimate TRANSFER/CASH_OUT rows in train, because PaySim amounts are often above the balance or the balance is 0.)* Also report a version with type and `amount > T` only, as the fair baseline for the models without the drain features. Output a score (number of rules fired, or a ranked score) so it can be ranked at capacity. Report `isFlaggedFraud` as a second reference rule. Explanation = which rule fired.
 
 ### P2.2 Model 1: logistic regression — *Owner: Yash · Reviewer: Pankaj*
 

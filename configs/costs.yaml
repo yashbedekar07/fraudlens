@@ -1,0 +1,24 @@
+# Unit costs for the expected-cost comparison (P2.6). Read by src/fraudlens/eval/cost.py.
+#
+# EVERY VALUE HERE IS OUR OWN ASSUMPTION. PaySim has no cost data and no real currency; amounts are in PaySim's
+# units. Change a value here and rerun `make evaluate` to see the effect.
+
+version: 1
+
+missed_fraud_share:
+  value: 1.0            # share of the amount that is lost when a fraud is not reviewed
+  assumption: true
+  why: "worst case: nothing is recovered"
+false_alert:
+  value: 100            # per legitimate transaction that was alerted, on top of the review
+  assumption: true
+  why: "customer contact and delay"
+review:                 # per alert, fraud or not
+  low:
+    value: 50
+    assumption: true
+    why: "a quick check of a few minutes"
+  high:
+    value: 500
+    assumption: true
+    why: "a detailed review, ten times the low case"

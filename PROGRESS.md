@@ -197,3 +197,198 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Phase 2, starting with P2.1 rule baseline (#9).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.1)
+
+### Completed
+- P2.1 Rule baseline ([#9](https://github.com/yashbedekar07/fraudlens/issues/9), branch `feature/phase-2-models`): `src/fraudlens/models/rules.py` (rankable score, tie-break, which rules fired), `src/fraudlens/eval/ranking.py` (one shared queue order), `scripts/select_models.py` (reads no row after step 500), `docs/model_selection.md` — Yash
+
+### Experiments & results
+- T = 7,500,000, tuned on train only. On calibration: PR-AUC 0.130; all 1,084 frauds are flagged, together with 102,766 legitimate rows.
+- `isFlaggedFraud` flags 2 of 1,084 calibration frauds.
+- Tests in WSL: 108 passed, 0 skipped; ruff clean.
+
+### Design changes
+- None. `amount >= 0.99 * oldbalanceOrg` is used as planned, although it also fires for 90.3% of legitimate TRANSFER/CASH_OUT rows in train.
+
+### Obstacles & fixes
+- The first candidate list ended at the best value, so it was extended to 50 million; the best T is now inside the range.
+
+### Next week
+- P2.2 logistic regression (#10).
+
+### Spend: $0
+
+## 2026-12-30 (P2.2)
+
+### Completed
+- P2.2 Logistic regression ([#10](https://github.com/yashbedekar07/fraudlens/issues/10), branch `feature/phase-2-models`): `src/fraudlens/models/logistic.py` with explanations per row; new feature `dest_seen_before` in the registry (version 2) and builder, covered by the leakage tests — Yash
+
+### Experiments & results
+- PR-AUC on calibration, balanced weights vs none: 0.9986 vs 0.9982 (with_drain), 0.357 vs 0.337 (without_drain). Balanced is chosen.
+- The drain flag alone nearly solves the simulated task; without it the model is much weaker.
+- The leakage tests were run on two broken temporary copies of the new feature (same step counted, later steps counted). Both were caught.
+- Tests in WSL: 127 passed, 0 skipped; ruff clean.
+
+### Design changes
+- History windows may start at `first_step` (the whole past). They must still end at -1 or earlier.
+
+### Obstacles & fixes
+- scikit-learn 1.10 deprecates the `C` option, so the default regularisation is used.
+
+### Next week
+- P2.3 LightGBM (#11).
+
+### Spend: $0
+
+## 2026-12-30 (P2.1 correction)
+
+### Completed
+- P2.1 Rule baseline corrected ([#9](https://github.com/yashbedekar07/fraudlens/issues/9), branch `feature/phase-2-models`): the balance rule is now `oldbalanceOrg > 0 AND 0.99 * oldbalanceOrg <= amount <= 1.01 * oldbalanceOrg`; new version with type and amount only; tests for zero balance, amount above the balance and amount equal to the balance; plan step P2.1 updated — Yash
+
+### Experiments & results
+- Train, TRANSFER/CASH_OUT: the old rule fired for 90.27% of legitimate rows and 98.7% of frauds; the new one for 0.14% and 97.9%.
+- PR-AUC on calibration: old rule 0.130, corrected rule 0.960, amount only 0.137.
+- T was tuned again on train: 100 for both versions. The amount threshold does not help as a filter; the best rule queue is "whole balance moved first, then larger amounts first".
+- Tests in WSL: 144 passed, 0 skipped (240 with the unfinished work for the next steps); ruff clean.
+
+### Design changes
+- The rule in the plan was changed because it did not say what was meant: an amount far above the balance, or an empty account, is not "the whole balance". The correction makes the baseline much stronger and the comparison with the models fair.
+- Models trained `without_drain` are compared with the amount-only rule as well.
+- The change was made before any row of test or later was scored.
+
+### Obstacles & fixes
+- The replaced numbers in the entry "2026-12-30 (P2.1)" (T = 7,500,000, PR-AUC 0.130) belong to the old rule.
+
+### Next week
+- P2.3 LightGBM (#11).
+
+### Spend: $0
+
+## 2026-12-30 (P2.3)
+
+### Completed
+- P2.3 LightGBM ([#11](https://github.com/yashbedekar07/fraudlens/issues/11), branch `feature/phase-2-models`): `src/fraudlens/models/gbm.py` with TreeSHAP explanations and the additivity test; time-ordered search inside train; comparison of four history options; feature registry version 3 — Yash
+
+### Experiments & results
+- Chosen: 63 leaves, 1,000 rows per leaf, L2 = 10, 200 rounds (mean PR-AUC 0.755 over 3 folds and 2 feature sets).
+- PR-AUC on calibration, LightGBM without_drain: seen before 0.642, none 0.618, 24 steps 0.616, both 0.572. Logistic regression gives the same winner.
+- Tests in WSL: 156 passed, 0 skipped; ruff clean.
+
+### Design changes
+- `dest_seen_before` replaces the two 24-step history features in both feature sets. Their coverage falls from 59% (train) to 5% (test), and they did not beat having no history.
+
+### Obstacles & fixes
+- LightGBM needs the system library libgomp, which Ubuntu in WSL does not have by default. The README now lists `libgomp1`, and the import error says how to install it.
+- Small leaves without an L2 penalty made LightGBM unstable on 0.08% fraud; the search shows it.
+
+### Next week
+- P2.5 calibration (#13).
+
+### Spend: $0
+
+## 2026-12-30 (P2.5)
+
+### Completed
+- P2.5 Calibration ([#13](https://github.com/yashbedekar07/fraudlens/issues/13), branch `feature/phase-2-models`): `src/fraudlens/models/calibration.py` with Platt and isotonic; the output is always named "simulated risk estimate" — Yash
+
+### Experiments & results
+- Fitted on steps 401-450, compared on 451-500 by Brier score: isotonic for logistic regression, Platt for LightGBM, for both feature sets.
+- Tests in WSL: 174 passed, 0 skipped; ruff clean. One wrong row from train, test or later is enough to make the calibrator refuse.
+
+### Design changes
+- The queue is ordered by the raw score, not by the estimate, because isotonic calibration creates many equal values.
+
+### Obstacles & fixes
+- Fraud becomes more common after the calibration period, so the estimates will probably be too low in test. The evaluation report has to show this.
+
+### Next week
+- P2.6 evaluation library (#14) and P2.8 model registry (#16).
+
+### Spend: $0
+
+## 2026-12-30 (P2.6, P2.8)
+
+### Completed
+- P2.6 Evaluation library ([#14](https://github.com/yashbedekar07/fraudlens/issues/14), branch `feature/phase-2-models`): `src/fraudlens/eval/` with PR-AUC, recall at 50% and 80% precision, ROC-AUC, Brier score, class balance, review capacities, expected cost and block bootstrap; `configs/costs.yaml` — Yash
+- P2.8 Model registry ([#16](https://github.com/yashbedekar07/fraudlens/issues/16)): `src/fraudlens/models/registry.py`, one folder per model and version with SHA-256, feature registry version and hash, split, training window, metrics, time and git commit. Loading fails if the hash is wrong — Yash
+- **All choices frozen** in `configs/final_models.yaml` before any row of test or later was scored — Yash
+
+### Experiments & results
+- No new results: nothing was scored on test or later.
+- Tests in WSL: 217 passed, 0 skipped; ruff clean.
+
+### Design changes
+- Bootstrap intervals resample blocks of 4 steps, not days, because test covers only about 4 days.
+- The pairs that are compared on cost are frozen too: LightGBM `with_drain` against the corrected rule decides the proposal's target; LightGBM `without_drain` is compared with the amount-only rule.
+- Instead of a "prevalence-adjusted cost" the report gives PR-AUC weighted to one common fraud rate (docs/split.md updated).
+
+### Obstacles & fixes
+- Every unit cost is our own assumption, because PaySim has no cost data. They are labelled as such in the config.
+
+### Next week
+- P2.4 and P2.7: score test once and write the report (#12, #15).
+
+### Spend: $0
+
+## 2026-12-30 (P2.4, P2.7)
+
+### Completed
+- P2.4 Leakage experiment ([#12](https://github.com/yashbedekar07/fraudlens/issues/12), branch `feature/phase-2-models`): both models trained again with the balances after the transaction, in a separate config that the normal registry, builder and model registry refuse — Yash
+- P2.7 Evaluation report ([#15](https://github.com/yashbedekar07/fraudlens/issues/15)): `make evaluate` and `.\make.ps1 evaluate` run everything and write [docs/evaluation_report.md](docs/evaluation_report.md) — Yash
+
+### Experiments & results
+- **The proposal's target is not met.** At 100 reviews per day the corrected rule is cheaper than LightGBM `with_drain` (290 against 371 million). At 500 and 2,000 per day they are practically equal.
+- Without the drain signal, LightGBM costs less than the amount-only rule at all three capacities (at 100 per day not clearly).
+- PR-AUC on test: rule 0.970, logistic regression 0.999, LightGBM 1.000; without the drain signal 0.096, 0.246 and 0.610.
+- Leakage: the balances after the transaction lift PR-AUC without the drain signal from 0.246 to 0.598 (logistic regression) and from 0.610 to 0.818 (LightGBM).
+- Two full runs through `make.ps1` gave an identical `metrics.json`: 4.2 and 4.4 minutes, 3.5 GB peak memory.
+- Tests in WSL: 224 passed, 0 skipped; ruff clean.
+
+### Design changes
+- Nothing was retuned after the test period was scored.
+- The queue is ordered by the raw score. A test now fails if calibrated values reach the queue.
+- Idea, not tested: order the queue by risk estimate times amount. Test and later have both been scored, so no unused PaySim period remains; any future result is exploratory, not a confirmed improvement.
+
+### Obstacles & fixes
+- LightGBM needs `libgomp1` in Ubuntu. Before it was installed, one repeat run failed at the start; it was not counted. Pankaj and Abhinav need it too (README).
+
+### Next week
+- P2.9 local AI model (#17) and P2.10 release v0.1 (#18).
+
+### Spend: $0
+
+## 2026-12-30 (P2.9)
+
+### Completed
+- P2.9 Local AI model, preparation only ([#17](https://github.com/yashbedekar07/fraudlens/issues/17), branch `feature/phase-2-models`): `scripts/llm_benchmark.py` with 10 synthetic evidence objects and 10 red-team prompts; `docs/zero_cost_budget.md` with every tool, its free plan, the date checked and install steps for the three laptops — Yash
+
+### Experiments & results
+- **The benchmark was not run**, because Ollama is not installed on this laptop. The results table is marked "not run".
+- Tests in WSL: 242 passed, 0 skipped; ruff clean. The tests check the benchmark script itself, without a model.
+
+### Obstacles & fixes
+- Issue #17 stays open until the benchmark has been run on all three laptops.
+
+### Next week
+- P2.10 release v0.1 (#18).
+
+### Spend: $0
+
+## 2026-12-30 (P2.10)
+
+### Completed
+- P2.10 Release v0.1, preparation only ([#18](https://github.com/yashbedekar07/fraudlens/issues/18), branch `feature/phase-2-models`): `docs/release_notes/v0.1.md`, CHANGELOG section 0.1.0, README with `make evaluate`, package version 0.1.0 — Yash
+
+### Experiments & results
+- No new results.
+- Tests in WSL: 242 passed, 0 skipped; ruff clean.
+
+### Obstacles & fixes
+- The tag and the GitHub release are not created yet. #18 stays open until then.
+- The proposal's cost target is not met; the release notes say so.
+
+### Next week
+- Merge Phase 2, run the local AI benchmark on three laptops (#17), publish v0.1 on 2027-01-10, start P3.1.
+
+### Spend: $0

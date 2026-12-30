@@ -13,7 +13,7 @@ FraudLens is a case-investigation workbench for small fraud-operations teams. It
 
 ## Status
 
-**Phase 1: data and leakage control** is complete: data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Next is Phase 2: baseline, models and evaluation. Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+**Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Next is Phase 3: database, API and review workflow. Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quickstart (Windows)
 
@@ -40,7 +40,7 @@ Windows can block the pyarrow and DuckDB DLLs, and then Parquet files cannot be 
 2. In Ubuntu, create the virtual environment in your Linux home folder (once). Quote the path, because it may contain spaces:
 
    ```bash
-   sudo apt update && sudo apt install -y python3-venv make
+   sudo apt update && sudo apt install -y python3-venv make libgomp1   # libgomp1 is needed by LightGBM
    cd "/mnt/d/path to/fraudlens"
    python3 -m venv ~/.venvs/fraudlens
    source ~/.venvs/fraudlens/bin/activate
@@ -57,13 +57,30 @@ Windows can block the pyarrow and DuckDB DLLs, and then Parquet files cannot be 
    make split PY=python    # needs data/processed/paysim.parquet, see data/README.md
    ```
 
+## Reproduce the evaluation
+
+With the PaySim data in place ([data/README.md](data/README.md)), one command trains all models, scores the test period and writes [docs/evaluation_report.md](docs/evaluation_report.md). In Ubuntu:
+
+```bash
+make evaluate
+```
+
+From PowerShell, using the same WSL environment:
+
+```powershell
+.\make.ps1 evaluate
+```
+
+The trained models go to `artifacts/registry/`, which git ignores.
+
 The PaySim data is not in the repository; see [data/README.md](data/README.md).
 
 ## Repository layout
 
 ```
-src/fraudlens/   Python package: data, features, models, api, llm
-scripts/         data conversion and synthetic fixture generator
+src/fraudlens/   Python package: data, features, models, eval, api, llm
+configs/         split, feature registry, frozen model choices, costs
+scripts/         data conversion, model selection, evaluation, LLM benchmark
 tests/           pytest suite (CI uses synthetic data only)
 data/            download instructions; raw data is git-ignored
 docs/            proposal and project documents

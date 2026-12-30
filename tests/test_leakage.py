@@ -93,8 +93,11 @@ def test_history_never_depends_on_the_same_or_a_later_step(data):
 
 
 def test_history_features_exist_and_end_before_the_current_step():
-    assert HISTORY == ["dest_prior_txn_count_24h", "dest_prior_amount_24h"]
-    assert all(REGISTRY.fields[name].window == (-24, -1) for name in HISTORY)
+    assert {name: REGISTRY.fields[name].window for name in HISTORY} == {
+        "dest_prior_txn_count_24h": (-24, -1),
+        "dest_prior_amount_24h": (-24, -1),
+        "dest_seen_before": (None, -1),
+    }
 
 
 # ----------------------------------------------------------------------------- 3. periods do not share steps

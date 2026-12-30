@@ -1,0 +1,26 @@
+# LEAKAGE EXPERIMENT ONLY (P2.4). NEVER DEPLOY A MODEL TRAINED WITH THIS FILE.
+#
+# newbalanceOrig and newbalanceDest exist only after the transaction. This file wrongly marks them as model
+# features to measure how much a careless setup would overstate the results. The normal feature registry refuses
+# this file (RegistryError), the feature builder refuses the two columns, and the model registry refuses to save
+# a model that uses them. Only scripts/evaluate.py reads it, and it reads only `extra_features`.
+
+never_deploy: true
+extra_features: [newbalanceOrig, newbalanceDest]
+
+fields:
+  - name: newbalanceOrig
+    kind: raw
+    availability: post_event
+    source: "raw column newbalanceOrig (origin balance after the transaction)"
+    window: event
+    model_feature: true        # wrong on purpose
+  - name: newbalanceDest
+    kind: raw
+    availability: post_event
+    source: "raw column newbalanceDest (destination balance after the transaction)"
+    window: event
+    model_feature: true        # wrong on purpose
+
+feature_sets:
+  leaky: [newbalanceOrig, newbalanceDest]

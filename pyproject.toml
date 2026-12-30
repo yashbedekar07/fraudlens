@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fraudlens"
-version = "0.0.1"
+version = "0.1.0"
 description = "Explainable fraud investigation workbench (simulated, PaySim)"
 requires-python = ">=3.11"
 authors = [

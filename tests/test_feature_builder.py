@@ -20,7 +20,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 from paysim_schema import COLUMNS, invalid_mask  # noqa: E402
 
 RAW = yaml.safe_load(builder.DEFAULT_REGISTRY.read_text(encoding="utf-8"))
-HISTORY = ["dest_prior_txn_count_24h", "dest_prior_amount_24h"]
+HISTORY = ["dest_prior_txn_count_24h", "dest_prior_amount_24h", "dest_seen_before"]
 
 
 @pytest.fixture(scope="module")
@@ -88,6 +88,8 @@ def _edited(field: str, **changes) -> dict:
         (_edited("dest_prior_amount_24h", window={"start": -24, "end": 0}), "never the same step"),
         (_edited("dest_prior_amount_24h", window={"start": -1, "end": -24}), "after end"),
         (_edited("dest_prior_amount_24h", window="last day"), "window must be"),
+        (_edited("dest_seen_before", window={"start": "first_step", "end": 0}), "never the same step"),
+        (_edited("dest_seen_before", window={"start": "whenever", "end": -1}), "window must be"),
         ({**RAW, "feature_sets": {"x": ["isFraud"]}}, "masked"),
         ({**RAW, "feature_sets": {"without_drain": ["drains_account"]}}, "reveal the drain"),
     ],
@@ -132,6 +134,14 @@ def test_history_by_hand():
     X = builder.build_features(df, HISTORY).X
     assert X["dest_prior_txn_count_24h"].tolist() == [2, 0, 1, 2, 2, 0, 3]
     assert X["dest_prior_amount_24h"].tolist() == [6.0, 0.0, 1.0, 3.0, 6.0, 0.0, 17.0]
+    assert X["dest_seen_before"].tolist() == [1, 0, 1, 1, 1, 0, 1]
+
+
+def test_seen_before_looks_at_the_whole_past_but_not_at_the_same_step():
+    df = _frame([(1, "A", 1.0), (700, "A", 1.0), (700, "B", 1.0), (700, "B", 1.0), (743, "B", 1.0), (2, "C", 1.0)])
+    assert builder.build_features(df, ["dest_seen_before"]).X["dest_seen_before"].tolist() == [0, 1, 0, 0, 1, 0]
+    # Only the 24-step features forget the transaction at step 1.
+    assert builder.build_features(df, HISTORY).X["dest_prior_txn_count_24h"].tolist() == [0, 0, 0, 0, 0, 0]
 
 
 def test_history_matches_brute_force():
@@ -144,6 +154,7 @@ def test_history_matches_brute_force():
         past = df[(df["nameDest"] == r["nameDest"]) & df["step"].between(r["step"] - 24, r["step"] - 1)]
         assert X.loc[i, HISTORY[0]] == len(past)
         assert X.loc[i, HISTORY[1]] == pytest.approx(past["amount"].sum(), abs=1e-6)
+        assert X.loc[i, HISTORY[2]] == ((df["nameDest"] == r["nameDest"]) & (df["step"] < r["step"])).any()
 
 
 def test_row_order_and_index_are_kept(fixture_df):
@@ -157,8 +168,8 @@ def test_row_order_and_index_are_kept(fixture_df):
 def test_periods_see_history_from_before_the_boundary():
     df = _frame([(400, "A", 3.0), (401, "A", 4.0)])
     parts = builder.build_periods(df, HISTORY)
-    assert parts["train"].X[HISTORY].to_numpy().tolist() == [[0, 0.0]]
-    assert parts["calibration"].X[HISTORY].to_numpy().tolist() == [[1, 3.0]]
+    assert parts["train"].X[HISTORY].to_numpy().tolist() == [[0, 0.0, 0]]
+    assert parts["calibration"].X[HISTORY].to_numpy().tolist() == [[1, 3.0, 1]]
 
 
 # ----------------------------------------------------------------------------- provenance, bad input, report
