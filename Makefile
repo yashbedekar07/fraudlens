@@ -11,7 +11,7 @@ else
 endif
 PYTHON ?= python
 
-.PHONY: help setup test lint data split evaluate fixture seed-demo seed-demo-real
+.PHONY: help setup test lint data split evaluate fixture seed-demo seed-demo-real app
 
 help:
 	@echo "make setup    - create .venv and install requirements-dev.txt"
@@ -23,6 +23,7 @@ help:
 	@echo "make fixture  - regenerate tests/fixtures/paysim_fixture.csv (no Kaggle needed)"
 	@echo "make seed-demo      - demo database with synthetic data and demo models (RESET=1 to start again)"
 	@echo "make seed-demo-real - the same with one day of real later-period rows; needs PaySim and make evaluate"
+	@echo "make app            - start the app on http://localhost:8501 (after make seed-demo)"
 
 setup:
 	$(PYTHON) -m venv .venv
@@ -54,3 +55,6 @@ seed-demo:
 
 seed-demo-real:
 	$(PY) scripts/seed_demo.py --real $(if $(RESET),--reset)
+
+app:
+	$(PY) -m streamlit run src/fraudlens/ui/app.py --server.address localhost

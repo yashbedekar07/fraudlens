@@ -166,3 +166,23 @@ def actors(template) -> dict[str, Actor]:
     found = _actors(database)
     database.close()
     return found
+
+
+# ----------------------------------------------------------------------------- screens
+@pytest.fixture
+def screen(full_app, passwords, monkeypatch):
+    """`screen("investigator1")` gives a browser session of that user, on the queue page."""
+    monkeypatch.setenv("FRAUDLENS_DATABASE_URL", str(full_app.db.url))
+    monkeypatch.setenv("FRAUDLENS_ID_SECRET", secrets.token_urlsafe(48))
+    monkeypatch.setenv("LLM_PROVIDER", "none")  # no test may depend on a model on this computer
+
+    from streamlit.testing.v1 import AppTest
+    from ui_helpers import APP, log_in, ok
+
+    def start(username: str | None = None, password: str | None = None):
+        at = AppTest.from_file(APP, default_timeout=30).run()
+        if username:
+            log_in(at, username, password or passwords[username])
+        return ok(at)
+
+    return start

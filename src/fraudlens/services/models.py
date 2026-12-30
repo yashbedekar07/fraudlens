@@ -31,6 +31,7 @@ class ModelSummary:
 class PolicySummary:
     id: int
     version: int
+    model_version_id: int
     model_name: str
     model_version: str
     is_demo: bool
@@ -93,7 +94,9 @@ def list_policies(ctx: Context) -> list[PolicySummary]:
         .order_by(Policy.version.desc())
     )
     return [
-        PolicySummary(p.id, p.version, m.name, m.version, m.is_demo, p.reviews_per_day, p.note, name, p.created_at)
+        PolicySummary(
+            p.id, p.version, m.id, m.name, m.version, m.is_demo, p.reviews_per_day, p.note, name, p.created_at
+        )
         for p, m, name in ctx.session.execute(query)
     ]
 

@@ -1,0 +1,14 @@
+[server]
+# No address here: Streamlit Community Cloud reads this file too. `make app` limits the app to this computer.
+headless = true         # do not try to open a browser inside WSL
+maxUploadSize = 200     # MB
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = "none"   # details go to the log, where account IDs are removed
+toolbarMode = "minimal"
+
+[theme]
+paddingTop = "3rem"

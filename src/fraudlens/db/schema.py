@@ -206,6 +206,8 @@ class AssistantTranscript(Base):
     source: Mapped[str] = mapped_column(sa.String(10))
     question: Mapped[str] = mapped_column(sa.Text)
     answer: Mapped[str] = mapped_column(sa.Text)
+    llm: Mapped[str | None] = mapped_column(sa.String(100))  # the language model that was asked
+    fallback: Mapped[str | None] = mapped_column(sa.String(50))  # why the fixed text was shown
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
 
 

@@ -2,7 +2,7 @@
 
     new -> in_review -> cleared
                      -> escalated -> confirmed_suspicious (simulated)
-                                  -> returned
+                                  -> returned -> in_review
 
 Every other change is refused. "Confirmed suspicious" is a simulated outcome about a transaction. It triggers no
 action and says nothing about the account holder.
@@ -13,11 +13,14 @@ the change is refused with a ConflictError that contains the latest state, and n
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import sqlalchemy as sa
 
 from fraudlens.db.schema import AssistantTranscript, Case, Decision, Explanation, User, utc_now
-from fraudlens.services.access import INVESTIGATOR, SUPERVISOR, AccessDenied, Context, service
-from fraudlens.services.cases import CaseView, case_view, visible, visible_case
+from fraudlens.services.access import INVESTIGATOR, SUPERVISOR, AccessDenied, Actor, Context, may, service
+from fraudlens.services.assistant import save_answer
+from fraudlens.services.cases import CaseView, HistoryEntry, case_view, visible, visible_case
 
 STATUS_LABELS = {
     "new": "New",
@@ -36,13 +39,15 @@ REASONS = {
     "data_quality_issue": "Data quality issue",
 }  # "Rapid transfer-then-cash-out" is left out: PaySim has no such chain between accounts.
 
-# (from, to) -> who decides. new -> in_review is not a decision; it happens in take_case and assign_case.
+# (from, to) -> who decides. Moving to in_review is not a decision; it happens in take_case, resume_case and
+# assign_case.
 DECISIONS = {
     ("in_review", "cleared"): INVESTIGATOR,
     ("in_review", "escalated"): INVESTIGATOR,
     ("escalated", "confirmed_suspicious"): SUPERVISOR,
     ("escalated", "returned"): SUPERVISOR,
 }
+ASSIGNABLE = ("new", "in_review", "returned")
 NOTE_REQUIRED = ("escalated", "returned")  # the next person must know why
 MAX_NOTE = 2000
 
@@ -58,6 +63,31 @@ class ConflictError(RuntimeError):
 
 class NotAllowed(ValueError):
     """The change is not part of the workflow, or something is missing."""
+
+
+@dataclass(frozen=True)
+class Actions:
+    """What a screen should offer this user for this case. Every service checks it again before a change."""
+
+    take: bool
+    resume: bool
+    assign: bool
+    decide: tuple[str, ...]  # the statuses the user can choose
+    correct: HistoryEntry | None  # the user's newest entry that was not corrected yet
+    ask: bool  # the assistant
+
+
+def available_actions(actor: Actor, case: CaseView) -> Actions:
+    corrected = {h.corrects_id for h in case.history}
+    own = [h for h in case.history if h.author == actor.username and h.decision_id and h.decision_id not in corrected]
+    return Actions(
+        take=case.status == "new" and may(actor, take_case),
+        resume=case.status == "returned" and may(actor, resume_case),
+        assign=case.status in ASSIGNABLE and may(actor, assign_case),
+        decide=tuple(to for (start, to), role in DECISIONS.items() if (start, role) == (case.status, actor.role)),
+        correct=own[-1] if own and may(actor, correct_decision) else None,
+        ask=may(actor, save_answer),
+    )
 
 
 def _open_for_change(ctx: Context, case_id: int, row_version: int) -> Case:
@@ -96,12 +126,23 @@ def take_case(ctx: Context, case_id: int, row_version: int) -> CaseView:
     return case_view(ctx, case)
 
 
+@service(INVESTIGATOR, writes=True)
+def resume_case(ctx: Context, case_id: int, row_version: int) -> CaseView:
+    """The assigned investigator works again on a case the supervisor returned."""
+    case = _open_for_change(ctx, case_id, row_version)
+    if case.status != "returned":
+        raise NotAllowed("only a returned case can be reviewed again")
+    _change(ctx, case, status="in_review")
+    ctx.audit("resume_case", "cases", case.id)
+    return case_view(ctx, case)
+
+
 @service(SUPERVISOR, writes=True)
 def assign_case(ctx: Context, case_id: int, row_version: int, username: str) -> CaseView:
-    """A supervisor gives a new case, or one in review, to an investigator."""
+    """A supervisor gives a new or returned case, or one in review, to an investigator."""
     case = _open_for_change(ctx, case_id, row_version)
-    if case.status not in ("new", "in_review"):
-        raise NotAllowed("only a new case or a case in review can be assigned")
+    if case.status not in ASSIGNABLE:
+        raise NotAllowed("only a new or returned case, or one in review, can be assigned")
     person = ctx.session.scalar(sa.select(User).filter_by(username=username, role=INVESTIGATOR, active=True))
     if person is None:
         raise NotAllowed("cases can only be assigned to an active investigator")

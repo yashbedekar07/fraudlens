@@ -13,7 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stored scores and explanations of six models, versioned policies and the review queue.
 - Login, role checks in every service function, audit log and log redaction.
 - Review workflow with reason codes, escalation, corrections and conflict detection.
-- `make seed-demo` and `make seed-demo-real`.
+- `make seed-demo` and `make seed-demo-real`, and a demo script with screenshots (`docs/demo.md`). `scripts/measure_load_times.py` measures the queue and the case page.
+- Streamlit screens for login, review queue and case, started with `make app`.
+- Evidence panel with contribution bars, sources and common legitimate reasons, and a comparison of rule, logistic regression and LightGBM with the queue rank of each.
+- Assistant with four read-only tools, a filter for every answer and a fixed summary when no AI model runs. `LLM_PROVIDER` is `none` by default; Ollama and Groq are optional.
+- Tests that labels, masked fields and Python errors appear on no screen, and that screen code has no SQL and no role checks.
+- Ten teach-back questions with answers (`docs/teach_back_1.md`).
+- Pages for imports, models and policies, and the audit log, shown by role.
+- Returned cases can be reviewed again; five wrong passwords lock a username for 15 minutes, also if it does not exist.
+- Online version for Streamlit Community Cloud, prepared but not deployed: synthetic data, no AI model, passwords from the secrets, and a notice that everything is reset at a restart (`docs/deployment.md`).
 
 ### Changed
 - SQLite instead of PostgreSQL in Docker, a Python service layer instead of FastAPI and JWT, Streamlit's `AppTest` instead of Playwright, no Docker Compose (`docs/proposal.md`).

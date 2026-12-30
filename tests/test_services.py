@@ -13,6 +13,7 @@ from conftest import USERS, as_csv
 import fraudlens.services
 from fraudlens.db.schema import AuditEntry, Case, Transaction, User
 from fraudlens.scoring.models import active_policy
+from fraudlens.services import access
 from fraudlens.services.access import (
     SERVICES,
     AccessDenied,
@@ -36,14 +37,34 @@ ALLOWED = {
     "list_audit_log": {S, A},
     "list_queue": {INV, S, M, A},
     "get_case": {INV, S, M, A},
+    "get_destination_history": {INV, S, M, A},
+    "get_queue_ranks": {INV, S, M, A},
+    "get_assistant_evidence": {INV, S},
+    "find_model_answer": {INV, S},
+    "save_answer": {INV, S},
+    "list_transcripts": {INV, S, M, A},
     "take_case": {INV},
+    "resume_case": {INV},
     "assign_case": {S},
     "list_investigators": {S},
     "decide": {INV, S},
     "correct_decision": {INV, S},
 }
-NOT_SERVICES = {"login", "create_user", "hash_password", "check_password", "service", "add_audit", "visible"}
-NOT_SERVICES |= {"visible_case", "case_view"}  # helpers that need the Context of a service
+NOT_SERVICES = {
+    "build_evidence",
+    "destination_history",
+    "login",
+    "may",
+    "available_actions",
+    "create_user",
+    "hash_password",
+    "check_password",
+    "service",
+    "add_audit",
+    "visible",
+}
+# Helpers that need the Context of a service, or only rearrange what a service has read.
+NOT_SERVICES |= {"visible_case", "case_view", "destination_history", "build_evidence"}
 
 
 def functions() -> dict[str, object]:
@@ -57,9 +78,13 @@ def functions() -> dict[str, object]:
     return found
 
 
+def evidence_hash(app, actors, case_id: int) -> str:
+    return functions()["get_assistant_evidence"](app, actors["supervisor"], case_id).sha256
+
+
 def arguments(name: str, app, actors, username: str = "investigator1") -> tuple:
     """Valid arguments, so an allowed call really succeeds."""
-    if name in ("decide", "correct_decision"):
+    if name in ("decide", "correct_decision", "resume_case"):
         return decision_arguments(name, app, actors, username)
     with app.db.read() as session:
         policy = active_policy(session)
@@ -71,6 +96,12 @@ def arguments(name: str, app, actors, username: str = "investigator1") -> tuple:
         "register_model": ("rule_baseline",),
         "set_policy": (policy.model_version_id, 10),
         "get_case": (case,),
+        "get_destination_history": (case,),
+        "get_queue_ranks": (case,),
+        "get_assistant_evidence": (case,),
+        "list_transcripts": (case,),
+        "find_model_answer": (case, "why?", "fake"),
+        "save_answer": (case, evidence_hash(app, actors, case), "why?", "text", None, "off"),
         "take_case": (case, 1),
         "assign_case": (case, 1, "investigator2"),
     }.get(name, ())
@@ -88,6 +119,12 @@ def decision_arguments(name: str, app, actors, username: str) -> tuple:
         case = call["decide"](app, taker, case.case_id, case.row_version, "escalated", "new_destination", shown, "why")
     last = "returned" if supervisor else "cleared"
     step = (case.case_id, case.row_version, last, "insufficient_evidence", shown, "a note")
+    if name == "resume_case":  # only investigators may, so this is their own case after escalation and return
+        boss = actors["supervisor"]
+        if not supervisor:
+            case = call["decide"](app, taker, *step[:2], "escalated", "new_destination", shown, "why")
+        case = call["decide"](app, boss, case.case_id, case.row_version, "returned", "new_destination", shown, "why")
+        return case.case_id, case.row_version
     if name == "decide":
         return step
     case = call["decide"](app, actors["supervisor"] if supervisor else taker, *step)
@@ -157,7 +194,8 @@ def test_a_password_typed_as_username_is_not_saved(app):
     with pytest.raises(LoginFailed):
         login(app, "my-secret-password", "x")
     entry = audit(app)[-1]
-    assert entry.user_id is None and entry.details == {}
+    assert entry.user_id is None
+    assert entry.details == {"name_hash": app.pseudonyms.login_name("my-secret-password")}  # a keyed hash
 
 
 def test_password_hashes_are_salted_and_strong():
@@ -232,3 +270,87 @@ def test_a_rejected_import_saves_only_an_audit_entry(full_app, actors, batch):
         functions()["import_transactions"](full_app, actors["analyst"], as_csv(batch), "again.csv")
     assert rows() == before
     assert audit(full_app)[-1].details == {"error": "ImportRejected"}
+
+
+# ----------------------------------------------------------------------------- failed logins
+def actions(app) -> list[str]:
+    with app.db.read() as session:
+        return list(session.scalars(sa.select(AuditEntry.action).order_by(AuditEntry.id)))
+
+
+def test_five_wrong_passwords_lock_the_account_for_15_minutes(app, passwords, monkeypatch):
+    messages = set()
+    for _ in range(access.MAX_FAILED_LOGINS):
+        with pytest.raises(access.LoginFailed) as error:
+            access.login(app, "auditor", "wrong password")
+        messages.add(str(error.value))
+    with pytest.raises(access.LoginFailed) as error:
+        access.login(app, "auditor", passwords["auditor"])  # right, but locked
+    messages.add(str(error.value))
+    known = actions(app)[-6:]
+    for _ in range(access.MAX_FAILED_LOGINS + 1):  # a name that does not exist is counted and locked the same way
+        with pytest.raises(access.LoginFailed) as error:
+            access.login(app, "nobody", "wrong password")
+        messages.add(str(error.value))
+    assert len(messages) == 1  # nobody learns whether an account exists or is locked
+    assert known == actions(app)[-6:] == ["login.failed"] * 5 + ["login.locked"]
+    assert access.login(app, "analyst", passwords["analyst"])  # other accounts are not affected
+
+    later = access.utc_now() + access.LOGIN_WAIT
+    monkeypatch.setattr(access, "utc_now", lambda: later)
+    assert access.login(app, "auditor", passwords["auditor"]).username == "auditor"
+
+
+def test_a_successful_login_starts_the_count_again(app, passwords):
+    for _ in range(3):
+        for _ in range(access.MAX_FAILED_LOGINS - 1):
+            with pytest.raises(access.LoginFailed):
+                access.login(app, "auditor", "wrong password")
+        assert access.login(app, "auditor", passwords["auditor"])
+
+
+def test_parallel_guesses_are_all_counted(app, passwords):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def guess(_):
+        with pytest.raises(access.LoginFailed):
+            access.login(app, "auditor", "wrong password")
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(guess, range(8)))
+    assert actions(app).count("login.failed") == 5 and actions(app).count("login.locked") == 3
+
+
+def test_offered_actions_are_exactly_those_that_work(full_app, actors):
+    """What the case page offers comes from the same tables the services check."""
+    from fraudlens.services.decisions import available_actions
+
+    call = functions()
+    case = call["list_queue"](full_app, actors["investigator1"]).cases[0]
+    seen = {}
+    for step, (who, name, args) in enumerate(
+        [
+            ("investigator1", "take_case", ()),
+            ("investigator1", "decide", ("escalated", "new_destination", "why")),
+            ("supervisor", "decide", ("returned", "new_destination", "why")),
+            ("investigator1", "resume_case", ()),
+            ("investigator1", "decide", ("cleared", "new_destination", "why")),
+            (None, None, ()),
+        ]
+    ):
+        view = call["get_case"](full_app, actors["supervisor"], case.case_id)
+        seen[step] = {n: available_actions(a, view) for n, a in actors.items()}
+        assert not any(any((a.take, a.resume, a.assign, a.decide, a.correct, a.ask)) for a in
+                       (seen[step]["analyst"], seen[step]["auditor"]))  # fmt: skip
+        if name == "decide":
+            assert args[0] in seen[step][who].decide
+            call[name](full_app, actors[who], view.case_id, view.row_version, *args[:2],
+                       view.models[0].explanation_id, args[2])  # fmt: skip
+        elif name:
+            offered = seen[step][who]
+            assert offered.take if name == "take_case" else offered.resume
+            call[name](full_app, actors[who], view.case_id, view.row_version)
+    boss = [seen[i]["supervisor"] for i in range(6)]
+    assert [b.assign for b in boss] == [True, True, False, True, True, False]
+    assert [b.decide for b in boss] == [(), (), ("confirmed_suspicious", "returned"), (), (), ()]
+    assert seen[5]["investigator1"].decide == () and seen[5]["investigator1"].correct.to_status == "cleared"

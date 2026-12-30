@@ -110,9 +110,27 @@ def test_env_file_gets_a_key_once_and_keeps_other_lines(tmp_path, monkeypatch):
 def test_local_files_are_ignored_by_git():
     if not (ROOT / ".git").exists():
         pytest.skip("not a git checkout")
-    files = ["demo_users.txt", ".env", "fraudlens.db", "x.db-wal", "x.sqlite3", "artifacts/demo_registry/a.joblib"]
+    files = [
+        "demo_users.txt",
+        ".env",
+        ".streamlit/secrets.toml",
+        "fraudlens.db",
+        "x.db-wal",
+        "x.sqlite3",
+        "artifacts/demo_registry/a.joblib",
+    ]
     try:
         out = subprocess.run(["git", "check-ignore", *files], cwd=ROOT, capture_output=True, text=True, check=False)
     except OSError:
         pytest.skip("git is not installed")
     assert out.stdout.split() == files, sa.text(out.stderr)
+
+
+def test_demo_files_do_what_the_demo_script_says(app, actors, tmp_path):
+    from fraudlens.services.imports import check_transactions, import_transactions
+
+    seed_demo.write_demo_files(tmp_path)
+    good, bad = ((tmp_path / f"demo_batch{end}.csv").read_bytes() for end in ("", "_with_errors"))
+    report = check_transactions(app, actors["analyst"], bad, "bad.csv")
+    assert [b.row_number for b in report.bad_rows] == [5, 12, 27]
+    assert import_transactions(app, actors["analyst"], good, "good.csv").transactions == 60

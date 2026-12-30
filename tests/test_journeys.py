@@ -1,4 +1,7 @@
-"""Backend part of the journeys J1, J3 and J6 of the proposal (P3.10). Only service functions are used, after login."""
+"""Backend part of the journeys J1, J3, J4 and J6 of the proposal (P3.10). Only service functions, after login.
+
+Through the screens: J1 in test_ui_pages.py, J2 and J6a in test_ui_assistant.py, J3 and J6c in test_ui.py.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +15,7 @@ from fraudlens.services.access import AccessDenied, login
 from fraudlens.services.cases import get_case, list_queue
 from fraudlens.services.decisions import ConflictError, assign_case, correct_decision, decide, take_case
 from fraudlens.services.imports import check_transactions, import_transactions, list_imports
-from fraudlens.services.models import list_models
+from fraudlens.services.models import list_models, list_policies, set_policy
 
 
 def logins(app, passwords):
@@ -160,3 +163,31 @@ def test_j6c_a_decision_on_a_case_someone_else_just_closed(full_app, passwords):
     with pytest.raises(ConflictError) as error:
         decide(full_app, two, mine.case_id, theirs.row_version, "cleared", "insufficient_evidence", shown(theirs), "ok")
     assert error.value.latest == closed
+
+
+def test_j4_change_capacity_and_model(full_app, passwords, batch):
+    """Started: the policy itself. Cost and recall for each setting come with the console in Phase 4."""
+    who = logins(full_app, passwords)
+    boss, investigator = who["supervisor"], who["investigator1"]
+    old = list_queue(full_app, boss, limit=500)
+    rule = next(m for m in list_models(full_app, boss) if m.name == "rule_amount_only")
+    for other in ("investigator1", "analyst", "auditor"):
+        with pytest.raises(AccessDenied):
+            set_policy(full_app, who[other], rule.id, 10)
+
+    set_policy(full_app, boss, rule.id, 10, "fewer reviews this week")
+    newest = list_policies(full_app, boss)[0]
+    assert (newest.version, newest.model_name, newest.reviews_per_day) == (2, "rule_amount_only", 10)
+
+    # The queue has the same cases, now in the order of the new policy's model.
+    new = list_queue(full_app, investigator, limit=500)
+    assert {c.case_id for c in new.cases} == {c.case_id for c in old.cases}
+    order = [(-c.raw_score, -c.amount) for c in new.cases]
+    assert order == sorted(order) and [c.case_id for c in new.cases] != [c.case_id for c in old.cases]
+
+    # The next import opens 10 cases per day, and 5 for the last half day. Every case shows the policy that opened it.
+    later = batch.assign(step=batch["step"] + 72)
+    assert import_transactions(full_app, who["analyst"], as_csv(later), "later.csv").cases == 10 + 10 + 5
+    opened = {c.case_id for c in list_queue(full_app, boss, limit=500).cases} - {c.case_id for c in old.cases}
+    assert {get_case(full_app, boss, i).policy_version for i in opened} == {2}
+    assert get_case(full_app, boss, old.cases[0].case_id).policy_version == 1

@@ -541,3 +541,190 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Phase 3B: Streamlit screens (P3.5, P3.6) and the assistant (P3.7).
 
 ### Spend: $0
+
+## 2026-12-30 (P3.5 investigator screens)
+
+### Completed
+- `src/fraudlens/ui`: login, review queue and case page in Streamlit, started with `make app` or `.\make.ps1 app` — Yash
+- Queue: filters by status, type, amount, simulated risk estimate, day and model; search by case ID; assign to me.
+- Case: transaction, earlier transactions to the recipient (strictly earlier steps), saved model signals, decision, supervisor assignment, correction and history. The simulated-system banner is on every page.
+
+### Experiments & results
+- 22 screen tests with Streamlit's `AppTest`, among them journey J2 without the assistant, the escalation to the supervisor and the conflict of J6.
+- Checked by hand in a real browser with a temporary demo database: login, filter, select a row, take, clear and escalate a case.
+
+### Design changes
+- The change is saved with the case version that was on the screen, so a conflict is found even though Streamlit reads the case again on every click. After a conflict the note is shown again, so it is not lost.
+- Notes are shown as plain text, never as Markdown, so a note cannot add links or images.
+- The case page shows the signals of the queue's model in a simple table. The evidence panel with bars, the false-positive note and the model comparison are P3.6.
+
+### Obstacles & fixes
+- The browser check showed what `AppTest` cannot: texts that were cut off, and messages at the top while the user is at the bottom. The page was reordered, and messages now appear next to the decision.
+- Streamlit needs pyarrow below 27, so pip changed it from 27.0.0 to 26.0.1. All tests pass with it.
+
+### Known limits
+- Reloading the browser page logs the user out, because Streamlit keeps the login only for the open page.
+- `AppTest` cannot select a table row, so that step is only checked by hand. The search by case ID is tested.
+
+### Next week
+- P3.6 evidence panel and model comparison.
+
+### Spend: $0
+
+## 2026-12-30 (gaps before P3.6)
+
+### Completed
+- `main` with the merged PR #39 is in this branch; all 490 tests passed after the merge — Yash
+- "Returned → In review": the assigned investigator can continue a returned case, and the supervisor can give it to someone else.
+- Login limit: five wrong passwords in a row lock the account for 15 minutes, also for the right password. The count comes from the audit log, so a restart does not reset it. The message is the same for a wrong name, a wrong password and a locked account.
+- Imports page: the analyst checks a file, sees every bad row with its reason, then imports and scores it. Supervisor and auditor see the list only.
+- Pages "Models and policies" and "Audit log" to read. The auditor has no button that changes anything.
+- `requirements.txt`: pyarrow is limited to the range that Streamlit 1.69 accepts (below 27, not 25.0.0). Checked with a clean install on Python 3.11: Streamlit 1.69.0 with pyarrow 26.0.1, `pip check` clean, screen tests pass.
+
+### Known limits
+- Anyone who can reach the login page can lock a demo account for 15 minutes. The app only listens on the own computer, so this is accepted for now; an online version needs a limit per address as well.
+
+### Spend: $0
+
+## 2026-12-30 (P3.6 evidence panel and model comparison)
+
+### Completed
+- `src/fraudlens/evidence.py`: readable signal names, a fixed summary of the strongest signals, and common legitimate reasons for each signal. No AI model writes these texts — Yash
+- Case page: summary, contribution bars, table with value, contribution and source, the "common legitimate reasons" note, and the model version with its calibration.
+- Tab "Compare models": rule, logistic regression and LightGBM for the same case, with score, version, contributions and summary. The two feature sets are never mixed, so each model is compared with the rule that sees the same signals.
+
+### Design changes
+- Contributions of different models are shown side by side, but the page says that only sign and order inside one model can be compared: each model has its own scale.
+- The bars use direction and colour, so the sign can be read without seeing colours.
+
+### Spend: $0
+
+## 2026-12-30 (P3.7 assistant with guardrails)
+
+### Completed
+- Adapters for Ollama (default), Groq and none, set in `.env` — Yash
+- Four read-only tools: case evidence, model comparison, account history, explain a feature. They only look things up in an object that is made before the model starts, so there is no way to the database, another case or a decision.
+- Filter for every answer: accusations, advice on what to decide, numbers or features that are not in the evidence, missing or unknown sources, other languages. A blocked answer is replaced by the fixed summary and the reason is saved.
+- Questions about guilt or about what to decide are declined without asking the model.
+- Every question is saved with case, model version, evidence hash, language model and fallback reason; the newest one on the screen is saved with the decision.
+- Migration `0002` adds two columns. The app updates an older demo database when it starts.
+
+### Experiments & results
+- All 10 red-team prompts, each with four deliberately bad answers of a fake model: every one was replaced by the fixed summary.
+- The fixed summary passes the same filter for all 100 test cases.
+- **Not run with a real language model:** Ollama is not installed on this laptop (issue #17), and Groq was not called. Speed, tool use and the share of blocked answers are unknown.
+
+### Design changes
+- The tools take no case number, unlike in the benchmark, so the model cannot ask for another case.
+- The filter also blocks careful sentences such as "I cannot say that they are a criminal". A wrongly blocked answer only costs the AI text; the investigator still gets the summary.
+- The model is called outside of any database transaction, so a slow model does not block other users.
+
+### Known limits
+- The filter checks words and numbers, not meaning. A right number in a wrong sentence can pass.
+- Summaries are saved after the first question, but not made in advance for the demo cases: that needs a running model.
+
+### Spend: $0
+
+## 2026-12-30 (P3.10 journey tests J1 to J4)
+
+### Completed
+- J1, J2, J3, J6a, J6b and J6c run through the backend and through the screens (`AppTest`). J1 through the screens is the import page with a bad file and then the corrected one — Yash
+- J4 started in the backend: the supervisor sets a new policy, the queue gets the order of the new model, the next import uses the new capacity, and every case still shows the policy that opened it. Other roles are refused.
+
+### Not done
+- The console of J4, with precision, recall and cost for each setting, is Phase 4. So is J5's monitoring; its model comparison is done (P3.6).
+
+### Spend: $0
+
+## 2026-12-30 (P3.9 demo script)
+
+### Completed
+- `docs/demo.md`: 11 steps from a file with errors to the audit log, with what to show and what to do if something fails — Yash
+- `make seed-demo` also writes two small invented files for the import, one of them with three errors, to `artifacts/demo_files/` (ignored by git). A test checks that they behave as the script says.
+
+### Not done
+- Nobody except the author has gone through the script on another laptop yet. That is part of P3.11.
+
+### Spend: $0
+
+## 2026-12-30 (P3.11 v0.2 prepared)
+
+### Completed
+- `docs/release_notes/v0.2.md` with new functions, demo commands, limits and a checklist before the tag — Yash
+
+### Not done
+- The teach-back, the test on a clean laptop of another member, and the tag. The version stays 0.1.0 until then.
+
+### Spend: $0
+
+## 2026-12-30 (Phase 3B check: screens and login)
+
+### Completed
+- Compared Phase 3B with the full requirements list and closed the gaps in the screens — Yash
+- A test puts recognisable values into `isFraud`, `isFlaggedFraud`, `newbalanceOrig` and `newbalanceDest`, imports the file through the screen, and looks for them on every page of every role, including tables (the download button exports the same table) and error messages. The import page names the dropped columns, but never shows a value.
+- Unexpected errors show one plain sentence; details go to the redacted log. Wrong settings, a missing key and a damaged database have their own message.
+- Database code and role checks moved from the screens to the services (`App.open`, `may`, `available_actions`). A test fails if they come back.
+- The login lock counts the typed name, so names that do not exist are locked in the same way. The name itself is not saved, only a keyed hash.
+
+### Problems and solutions
+- The first version of `may` looked services up by name and failed when their module was not loaded yet. It now takes the function itself.
+
+### Spend: $0
+
+## 2026-12-30 (Phase 3B check: evidence and assistant)
+
+### Completed
+- Contribution bars show the value of each signal and a signed number, so nothing depends on the colour alone. Red and blue passed a colour-blindness check (smallest distance 21.6, needed 8) — Yash
+- The evidence panel names the saved calibration method (Platt scaling or isotonic regression).
+- The comparison says that raw scores of different models cannot be compared, and shows the queue rank of the case for each model. A test makes every model the active one and compares the ranks with the real queue.
+- `LLM_PROVIDER` is now `none` by default. A language model is only used after someone switches it on in `.env`.
+- New test: an instruction hidden in a case note never reaches the model, and an answer that follows it anyway is blocked.
+
+### Spend: $0
+
+## 2026-12-30 (Phase 3B, online version)
+
+### Completed
+- The app can start on Streamlit Community Cloud: `src/fraudlens/ui/online_app.py` takes the five passwords from the Streamlit secrets, makes a new synthetic database at every start and uses no AI model. **Not deployed.** — Yash
+- Every page of the online version says that decisions and imports are reset when the app restarts.
+- [docs/deployment.md](docs/deployment.md) has the clicks, limits and sources (official Streamlit pages, read on 2026-12-30).
+
+### Experiments & results
+- Started from a copy without an installed package: login page after 3 seconds, 336 MB of memory (laptop, one visitor).
+
+### Design changes
+- `make app` now sets the address `localhost` itself. It is no longer in `.streamlit/config.toml`, because the hosting service reads that file too.
+
+### Obstacles & fixes
+- LightGBM needs the system library `libgomp1`; `packages.txt` asks the hosting service to install it.
+
+### Next
+- Clean copy, load times, browser test of the import and screenshots.
+
+### Spend: $0
+
+## 2026-12-30 (Phase 3B, demo checks)
+
+### Completed
+- Clean copy: a new folder, a new home folder and a new Python environment. `.\make.ps1 seed-demo` and `.\make.ps1 app` both worked; they call `make` in WSL. Same laptop, so the test by another member is still open — Yash
+- Import form in a real browser: the file with errors showed rows 5, 12 and 27 and no import button; the good file gave 60 transactions, 6 models and 60 cases.
+- Ten screenshots in `docs/figures/app`, synthetic data only.
+
+### Experiments & results
+- Queue: median 0.12 s, slowest 0.13 s (target under 1 s). Case page: median 0.16 s, slowest 0.53 s (target under 2 s). 20 runs each, 1,000 cases, without the drawing time of the browser.
+- The one skipped test in local checks is `test_local_files_are_ignored_by_git`. It asks git, and the checks run on an exported copy without a git folder. It runs in the repository itself and in CI.
+
+### Problems and solutions
+- The first clean-copy run used the main project folder by mistake and created a demo database there. It contained no logins or decisions and was removed; the real models were not touched.
+
+### Spend: $0
+
+## 2026-12-30 (Phase 3B, teach-back questions)
+
+### Completed
+- [docs/teach_back_1.md](docs/teach_back_1.md): ten questions with answers about data, models, backend, screens and assistant, with a table to record who explained what — Yash
+
+### Not done
+- The teach-back itself, the test by another member on a clean laptop, a real language model (#17), the online deployment, and the tag v0.2.
+
+### Spend: $0

@@ -13,7 +13,7 @@ FraudLens is a case-investigation workbench for small fraud-operations teams. It
 
 ## Status
 
-**Phase 3A: backend** is complete: database, import, scoring, login and roles, decisions and demo data. There are no screens yet; they are Phase 3B, together with the assistant. **Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+**Phase 3B: screens** is built: login, review queue, case page, evidence panel, model comparison, assistant, imports and audit log. v0.2 is not released yet ([release notes](docs/release_notes/v0.2.md)). The assistant has not been tried with a real language model yet. **Phase 3A: backend** is complete: database, import, scoring, login and roles, decisions and demo data. **Phase 2: baseline, models and evaluation** is complete except for the local LLM benchmark, which still has to be run on the three laptops ([docs/zero_cost_budget.md](docs/zero_cost_budget.md)). The results are in the [evaluation report](docs/evaluation_report.md), the reasons for each choice in [docs/model_selection.md](docs/model_selection.md). Phase 1 covered data access, EDA, temporal split ([docs/split.md](docs/split.md)), feature registry and leakage tests ([docs/features.md](docs/features.md)). Progress is logged weekly in [PROGRESS.md](PROGRESS.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quickstart (Windows)
 
@@ -89,6 +89,34 @@ If a database already exists, nothing is changed. `make seed-demo RESET=1` (or `
 
 With PaySim and the models from `make evaluate`, `make seed-demo-real` loads one day of the real later period instead.
 
+## Start the app
+
+After `make seed-demo`, in Ubuntu:
+
+```bash
+make app
+```
+
+From PowerShell: `.\make.ps1 app`. Open http://localhost:8501 and log in with a user from `demo_users.txt`. Ctrl+C stops the app. It only answers on your own computer. Reloading the browser page logs you out; saved decisions stay. Restart the app after `make seed-demo RESET=1`. A guided tour is in [docs/demo.md](docs/demo.md).
+
+![Evidence of one case: bars with the contribution of each signal, a table with sources, and common legitimate reasons. Synthetic data](docs/figures/app/case-evidence.jpg)
+
+### Online demo (not deployed yet)
+
+The app can also start on Streamlit Community Cloud with synthetic data, demo models and no AI model. All decisions are reset when it restarts. The steps are in [docs/deployment.md](docs/deployment.md).
+
+### Assistant (optional)
+
+The case page has an assistant that explains the saved evidence. By default no language model is used: it shows a fixed summary, and everything else works the same. Settings are in `.env` (see [.env.example](.env.example)):
+
+| `LLM_PROVIDER` | Meaning |
+|---|---|
+| `none` (default) | Always the fixed summary |
+| `ollama` | A model on your own computer. Nothing leaves it. Install steps: [docs/zero_cost_budget.md](docs/zero_cost_budget.md) |
+| `groq` | Groq's free plan. **The evidence of the case is sent to Groq**, without accounts, names or notes. Synthetic data only |
+
+Every answer passes a filter before it is shown: no accusations, no advice on what to decide, no numbers or features that are not in the evidence. The filter checks words and numbers, not meaning, so an answer can still be wrong.
+
 ## Database
 
 The app uses SQLite through SQLAlchemy, so there is no database server to install. The file is `~/.local/share/fraudlens/fraudlens.db` in your WSL home folder, outside the repository. **Do not move it to `/mnt/c` or `/mnt/d`:** we measured large inserts 10 to 30 times slower there, and opening and reading about 200 times slower. To use another place, set `FRAUDLENS_DATABASE_URL` in `.env` (see [.env.example](.env.example)).
@@ -98,7 +126,7 @@ Decisions, the audit log and all scores are append-only: database triggers rejec
 ## Repository layout
 
 ```
-src/fraudlens/   Python package: data, features, models, eval, db, ingest, scoring, services, demo, llm
+src/fraudlens/   Python package: data, features, models, eval, db, ingest, scoring, services, ui, demo, llm
 configs/         split, feature registry, frozen model choices, costs
 scripts/         data conversion, model selection, evaluation, demo data, LLM benchmark
 tests/           pytest suite (CI uses synthetic data only)
