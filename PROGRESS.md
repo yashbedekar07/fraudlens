@@ -718,3 +718,13 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - The first clean-copy run used the main project folder by mistake and created a demo database there. It contained no logins or decisions and was removed; the real models were not touched.
 
 ### Spend: $0
+
+## 2026-12-30 (Phase 3B, teach-back questions)
+
+### Completed
+- [docs/teach_back_1.md](docs/teach_back_1.md): ten questions with answers about data, models, backend, screens and assistant, with a table to record who explained what — Yash
+
+### Not done
+- The teach-back itself, the test by another member on a clean laptop, a real language model (#17), the online deployment, and the tag v0.2.
+
+### Spend: $0
