@@ -54,10 +54,15 @@ SAME_REASON = {
     "amount_to_oldbalance_org": "balance",
 }
 SHOWN_SIGNALS = 3
+CALIBRATION_LABELS = {"platt": "Platt scaling", "isotonic": "isotonic regression"}
 
 
 def model_label(name: str) -> str:
     return MODEL_LABELS.get(name, name)
+
+
+def calibration_label(method: str | None) -> str:
+    return "none (rule)" if method is None else CALIBRATION_LABELS.get(method, method)
 
 
 def feature_label(name: str) -> str:

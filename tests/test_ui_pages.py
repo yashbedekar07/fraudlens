@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from conftest import as_csv
 from streamlit.testing.v1 import AppTest
@@ -9,7 +11,9 @@ from ui_helpers import APP, CASE, QUEUE, log_in, metric, ok, open_case, shown, t
 
 from fraudlens import evidence
 from fraudlens.services.access import App
+from fraudlens.services.cases import get_queue_ranks, list_queue
 from fraudlens.services.decisions import decide, take_case
+from fraudlens.services.models import list_models, set_policy
 
 # ----------------------------------------------------------------------------- imports, models, audit log
 IMPORTS, MODELS, AUDIT = "app_pages/imports.py", "app_pages/models.py", "app_pages/audit.py"
@@ -91,6 +95,10 @@ def test_evidence_panel(screen, full_app, actors):
     table = next(d.value for d in at.dataframe if "Where the value comes from" in d.value)
     assert table["Contribution"].tolist() == [i.contribution for i in model.items]
     assert table["Where the value comes from"].tolist() == [i.source for i in model.items]
+    bars = json.dumps(json.loads(at.get("vega_lite_chart")[0].proto.spec))
+    assert "raises the score" in bars and '"text"' in bars  # a sign and a direction, not only a colour
+    assert model.version in texts(at) and evidence.calibration_label(model.calibration) in texts(at)
+    assert model.calibration in evidence.CALIBRATION_LABELS
     assert "Common legitimate reasons" in "".join(i.value for i in at.info)
 
 
@@ -103,8 +111,24 @@ def test_compare_models_shows_rule_logistic_and_lightgbm(screen, full_app, actor
         names = evidence.COMPARISONS[choice]
         scores = next(d.value for d in at.dataframe if "Raw score" in d.value)
         assert scores["Raw score"].tolist() == [saved[n].raw_score for n in names]
+        ranks = get_queue_ranks(full_app, actors["supervisor"], case.case_id)
+        assert scores["Queue rank"].tolist() == [ranks.by_model[saved[n].model_version_id] for n in names]
+        assert any("cannot be compared" in i.value for i in at.info)
         assert scores["Version"].tolist() == [saved[n].version for n in names]
         parts = next(d.value for d in at.dataframe if evidence.model_label(names[0]) in d.value)
         assert list(parts.columns) == ["Signal", *(evidence.model_label(n) for n in names)]
         for name in names:
             assert evidence.summary(saved[name]) in texts(at)
+
+
+def test_queue_ranks_are_the_places_in_the_real_queue(full_app, actors):
+    """For every model: the rank equals the place in the queue after that model becomes the active one."""
+    boss = actors["supervisor"]
+    ids = [c.case_id for c in list_queue(full_app, boss, limit=500).cases]
+    some = ids[:3] + ids[40:43] + ids[-3:]
+    ranks = {i: get_queue_ranks(full_app, boss, i) for i in some}
+    assert {r.total for r in ranks.values()} == {len(ids)}
+    for model in list_models(full_app, boss):
+        set_policy(full_app, boss, model.id, 40)
+        queue = [c.case_id for c in list_queue(full_app, boss, limit=500).cases]
+        assert {i: ranks[i].by_model[model.id] for i in some} == {i: queue.index(i) + 1 for i in some}

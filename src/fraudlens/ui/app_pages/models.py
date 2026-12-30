@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from fraudlens import evidence
 from fraudlens.services.models import list_models, list_policies
 from fraudlens.ui import common
 
@@ -36,7 +37,7 @@ st.dataframe(
             "Model": [common.model_label(m.name, m.version) for m in models],
             "Version": [m.version for m in models],
             "In use": ["yes" if m.active else "no" for m in models],
-            "Calibration": [m.calibration or "none (rule)" for m in models],
+            "Calibration": [evidence.calibration_label(m.calibration) for m in models],
             "Training steps": [f"{m.training_steps[0]} to {m.training_steps[-1]}" for m in models],
             "SHA-256": [m.sha256[:12] for m in models],
         }

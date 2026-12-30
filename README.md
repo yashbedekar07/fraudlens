@@ -101,13 +101,13 @@ From PowerShell: `.\make.ps1 app`. Open http://localhost:8501 and log in with a 
 
 ### Assistant (optional)
 
-The case page has an assistant that explains the saved evidence. It needs a language model; without one it shows a fixed summary and everything else works the same. Settings are in `.env` (see [.env.example](.env.example)):
+The case page has an assistant that explains the saved evidence. By default no language model is used: it shows a fixed summary, and everything else works the same. Settings are in `.env` (see [.env.example](.env.example)):
 
 | `LLM_PROVIDER` | Meaning |
 |---|---|
-| `ollama` (default) | A model on your own computer. Nothing leaves it. Install steps: [docs/zero_cost_budget.md](docs/zero_cost_budget.md) |
+| `none` (default) | Always the fixed summary |
+| `ollama` | A model on your own computer. Nothing leaves it. Install steps: [docs/zero_cost_budget.md](docs/zero_cost_budget.md) |
 | `groq` | Groq's free plan. **The evidence of the case is sent to Groq**, without accounts, names or notes. Synthetic data only |
-| `none` | Always the fixed summary |
 
 Every answer passes a filter before it is shown: no accusations, no advice on what to decide, no numbers or features that are not in the evidence. The filter checks words and numbers, not meaning, so an answer can still be wrong.
 

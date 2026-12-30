@@ -72,6 +72,7 @@ class ModelView:
     name: str
     version: str
     is_demo: bool
+    calibration: str | None  # how the estimate was calibrated; None for rules
     raw_score: float
     simulated_risk_estimate: float | None  # None for rules: they give an order, not an estimate
     explanation_id: int
@@ -131,6 +132,12 @@ class DestinationHistory:
     first_seen_step: int | None  # None: never seen in an earlier step
     total: int  # earlier transactions to it that are saved in this database
     latest: tuple[EarlierTransaction, ...]  # newest first
+
+
+@dataclass(frozen=True)
+class QueueRanks:
+    by_model: dict[int, int]  # model version ID -> place, 1 is the first case to review
+    total: int  # all cases in this database
 
 
 def visible(user: User) -> sa.ColumnElement[bool]:
@@ -233,6 +240,21 @@ def destination_history(ctx: Context, case: Case, limit: int = 10) -> Destinatio
     )
 
 
+@service(INVESTIGATOR, SUPERVISOR, ANALYST, AUDITOR)
+def get_queue_ranks(ctx: Context, case_id: int) -> QueueRanks:
+    """Where this case would stand if each model ordered the queue. Same order as `queue_order`, all cases counted."""
+    case = visible_case(ctx, case_id)
+    t = ctx.session.get(Transaction, case.transaction_id)
+    ranks = {}
+    for score in ctx.session.scalars(sa.select(Score).where(Score.transaction_id == t.id)):
+        first = (-score.raw_score, -t.amount, t.step, t.id)
+        source, _ = queue_order(score.model_version_id)
+        before = sa.tuple_(-Score.raw_score, -Transaction.amount, Transaction.step, Transaction.id) < sa.tuple_(*first)
+        query = sa.select(sa.func.count(Case.id)).select_from(source)
+        ranks[score.model_version_id] = ctx.session.scalar(query.where(before)) + 1
+    return QueueRanks(ranks, ctx.session.scalar(sa.select(sa.func.count(Case.id))))
+
+
 def case_view(ctx: Context, case: Case) -> CaseView:
     session = ctx.session
     t, policy = session.get(Transaction, case.transaction_id), session.get(Policy, case.policy_id)
@@ -315,6 +337,7 @@ def _model_view(model: ModelVersion, score: Score, explanation: Explanation) -> 
         name=model.name,
         version=model.version,
         is_demo=model.is_demo,
+        calibration=model.calibration,
         raw_score=score.raw_score,
         simulated_risk_estimate=score.simulated_risk_estimate,
         explanation_id=explanation.id,

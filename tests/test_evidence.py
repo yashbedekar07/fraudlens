@@ -13,7 +13,7 @@ from fraudlens.services.cases import EvidenceItem, ModelView
 
 def view(*items, name="lightgbm_without_drain", estimate=0.25) -> ModelView:
     evidence_items = tuple(EvidenceItem(f, v, c, "source") for f, v, c in items)
-    return ModelView(1, name, "v1", False, 0.0, estimate, 1, 0.0, evidence_items)
+    return ModelView(1, name, "v1", False, None, 0.0, estimate, 1, 0.0, evidence_items)
 
 
 def test_every_model_and_feature_has_a_label_and_a_comparison():

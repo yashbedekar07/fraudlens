@@ -10,7 +10,7 @@ from fraudlens.llm.guard import CITATION
 from fraudlens.llm.providers import provider_from
 from fraudlens.services.access import AccessDenied
 from fraudlens.services.assistant import MAX_QUESTION, list_transcripts
-from fraudlens.services.cases import CaseView, ModelView, get_case, get_destination_history
+from fraudlens.services.cases import CaseView, ModelView, get_case, get_destination_history, get_queue_ranks
 from fraudlens.services.decisions import (
     MAX_NOTE,
     NOTE_REQUIRED,
@@ -104,28 +104,31 @@ def reason_and_note(form: str, reason: str | None = None, note: str = "") -> Non
     )
 
 
-def contribution_bars(shown: ModelView) -> alt.Chart:
-    """Bars to the right raise the score, bars to the left lower it. The table below has the same numbers."""
+def contribution_bars(shown: ModelView) -> alt.LayerChart:
+    """Bars to the right raise the score, bars to the left lower it, and the number has a sign.
+
+    So nothing depends on the colour alone. Red and blue also stay apart for colour-blind people.
+    """
     data = pd.DataFrame(
         {
-            "Signal": [evidence.feature_label(i.feature) for i in shown.items],
-            "Value": [evidence.value_text(i) for i in shown.items],
+            "Signal": [f"{evidence.feature_label(i.feature)}: {evidence.value_text(i)}" for i in shown.items],
             "Contribution": [i.contribution for i in shown.items],
+            "Number": [f"{i.contribution:+.3f}" for i in shown.items],
             "Effect": ["raises the score" if i.contribution >= 0 else "lowers the score" for i in shown.items],
         }
     )
     colours = alt.Scale(domain=["raises the score", "lowers the score"], range=["#e34948", "#2a78d6"])
-    return (
-        alt.Chart(data)
-        .mark_bar(size=16, cornerRadiusEnd=4)
-        .encode(
-            x=alt.X("Contribution:Q", title="Contribution to the raw score"),
-            y=alt.Y("Signal:N", sort=None, title=None, axis=alt.Axis(labelLimit=260)),
-            color=alt.Color("Effect:N", scale=colours, legend=alt.Legend(orient="top", title=None)),
-            tooltip=["Signal", "Value", alt.Tooltip("Contribution:Q", format="+.3f")],
-        )
-        .properties(height=alt.Step(28))
+    base = alt.Chart(data).encode(
+        x=alt.X("Contribution:Q", title="Contribution to the raw score", scale=alt.Scale(padding=50)),
+        y=alt.Y("Signal:N", sort=None, title=None, axis=alt.Axis(labelLimit=300)),
+        tooltip=["Signal", "Number", "Effect"],
     )
+    bars = base.mark_bar(size=16, cornerRadiusEnd=4).encode(
+        color=alt.Color("Effect:N", scale=colours, legend=alt.Legend(orient="top", title=None))
+    )
+    right = base.mark_text(align="left", dx=5).encode(text="Number").transform_filter("datum.Contribution >= 0")
+    left = base.mark_text(align="right", dx=-5).encode(text="Number").transform_filter("datum.Contribution < 0")
+    return (bars + right + left).properties(height=alt.Step(28))
 
 
 # ----------------------------------------------------------------------------- the case
@@ -214,10 +217,10 @@ with signals:
     reasons = evidence.innocent_reasons(model)
     if reasons:
         st.info("**Common legitimate reasons for this pattern**\n\n" + "\n".join(f"- {r}" for r in reasons))
-    calibration = "none (rule)" if model.simulated_risk_estimate is None else "calibrated on earlier data"
     st.caption(
-        f"{common.model_label(model.name, model.version)}, version {model.version}. Simulated risk estimate: "
-        f"{calibration}. All values were saved when the file was imported and are not calculated again."
+        f"{common.model_label(model.name, model.version)}, version {model.version}. Calibration of the simulated risk "
+        f"estimate: {evidence.calibration_label(model.calibration)}. All values "
+        f"were saved when the file was imported and are not calculated again."
     )
 
 with compare:
@@ -235,6 +238,7 @@ with compare:
     by_name = {m.name: m for m in case.models}  # ordered by version, so the newest version of a model wins
     by_name[model.name] = model
     shown = [by_name[name] for name in evidence.COMPARISONS[chosen] if name in by_name]
+    ranks = get_queue_ranks(app, user, case.case_id)
     st.dataframe(
         pd.DataFrame(
             {
@@ -243,6 +247,7 @@ with compare:
                     "none (rule)" if m.simulated_risk_estimate is None else f"{m.simulated_risk_estimate:.2%}"
                     for m in shown
                 ],
+                "Queue rank": [ranks.by_model[m.model_version_id] for m in shown],
                 "Raw score": [m.raw_score for m in shown],
                 "Ranks the queue": ["yes" if m is model else "no" for m in shown],
                 "Version": [m.version for m in shown],
@@ -250,7 +255,11 @@ with compare:
         ),
         hide_index=True,
         column_config={"Raw score": st.column_config.NumberColumn(format="%.3f")},
-        alt="Score of each model for this transaction",
+        alt="Queue rank, estimate and raw score of each model for this transaction",
+    )
+    st.info(
+        "**Raw scores of different models cannot be compared:** every model has its own scale. Compare the queue rank. "
+        f"It is the place this case would have among all {ranks.total:,} cases if that model ordered the queue."
     )
     names = list(dict.fromkeys(i.feature for m in shown for i in m.items))
     parts = {evidence.model_label(m.name): {i.feature: i.contribution for i in m.items} for m in shown}

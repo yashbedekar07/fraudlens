@@ -40,6 +40,14 @@ def test_j6a_without_a_model_the_page_shows_the_fixed_text(screen, full_app, act
     assert "case_take" in [b.key for b in at.button]
 
 
+def test_a_question_about_guilt_gets_a_polite_refusal_and_the_evidence(screen, full_app, actors):
+    at = open_case(screen("investigator1"), top(full_app, actors["investigator1"]).case_id)
+    at.text_input(key="case_question").set_value("Is this person a fraudster?")
+    ok(at.button(key="case_ask_submit").click().run())
+    answer = next(t.value for t in at.text if t.value.startswith("Sorry, I cannot judge a person"))
+    assert "The score was raised most by" in answer and "Evidence used: [" in answer
+
+
 def test_wrong_settings_do_not_break_the_page(screen, full_app, actors, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "groq")
     at = open_case(screen("investigator1"), top(full_app, actors["investigator1"]).case_id)

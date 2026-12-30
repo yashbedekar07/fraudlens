@@ -28,7 +28,7 @@ class SettingsError(ValueError):
 class Settings:
     database_url: str = field(repr=False)  # can hold a password when it points to PostgreSQL
     id_secret: str = field(repr=False)
-    llm_provider: str = "ollama"  # ollama, groq or none
+    llm_provider: str = "none"  # none, ollama or groq
     llm_model: str = ""
     llm_host: str = "http://127.0.0.1:11434"
     llm_timeout_s: float = 60.0
@@ -49,7 +49,7 @@ def load_settings(env_file: Path = ENV_FILE, environ: Mapping[str, str] | None =
     return Settings(
         database_url=url,
         id_secret=text(SECRET_KEY),
-        llm_provider=text("LLM_PROVIDER", "ollama").lower(),
+        llm_provider=text("LLM_PROVIDER", "none").lower(),
         llm_model=text("LLM_MODEL"),
         llm_host=text("LLM_HOST", "http://127.0.0.1:11434"),
         llm_timeout_s=timeout,

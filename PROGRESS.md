@@ -670,3 +670,14 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - The first version of `may` looked services up by name and failed when their module was not loaded yet. It now takes the function itself.
 
 ### Spend: $0
+
+## 2026-12-30 (Phase 3B check: evidence and assistant)
+
+### Completed
+- Contribution bars show the value of each signal and a signed number, so nothing depends on the colour alone. Red and blue passed a colour-blindness check (smallest distance 21.6, needed 8) — Yash
+- The evidence panel names the saved calibration method (Platt scaling or isotonic regression).
+- The comparison says that raw scores of different models cannot be compared, and shows the queue rank of the case for each model. A test makes every model the active one and compares the ranks with the real queue.
+- `LLM_PROVIDER` is now `none` by default. A language model is only used after someone switches it on in `.env`.
+- New test: an instruction hidden in a case note never reaches the model, and an answer that follows it anyway is blocked.
+
+### Spend: $0

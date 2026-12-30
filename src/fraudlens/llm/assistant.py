@@ -46,8 +46,8 @@ SYSTEM = (
     "8. Answer in simple English, at most five sentences, without lists."
 )
 DECLINED = (
-    "I cannot judge a person or tell you what to decide. That decision is yours. This is what the saved evidence "
-    "shows about the transaction."
+    "Sorry, I cannot judge a person or tell you what to decide. That decision is yours. This is what the saved "
+    "evidence shows about the transaction."
 )
 
 
