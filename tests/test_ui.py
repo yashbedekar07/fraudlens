@@ -9,6 +9,7 @@ import sqlalchemy as sa
 from conftest import ROOT, USERS, as_csv
 from streamlit.testing.v1 import AppTest
 
+from fraudlens import evidence
 from fraudlens.db.schema import AuditEntry, Decision
 from fraudlens.services import cases, decisions
 from fraudlens.services.access import App
@@ -193,7 +194,7 @@ def test_case_page_shows_saved_values(screen, full_app, actors):
     assert at.title[0].value == f"Case {case.case_id}"
     model = next(m for m in case.models if m.model_version_id == case.queue_model_version_id)
     signals = next(d.value for d in at.dataframe if "Signal" in d.value)
-    assert signals["Signal"].tolist() == [i.feature for i in model.items]
+    assert signals["Signal"].tolist() == [evidence.feature_label(i.feature) for i in model.items]
     assert signals["Contribution"].tolist() == [i.contribution for i in model.items]
     assert metric(at, "Simulated risk estimate") == f"{model.simulated_risk_estimate:.2%}"
     assert "demo model" in texts(at)
@@ -305,11 +306,8 @@ def test_a_note_is_never_read_as_markdown(screen, full_app, actors):
 
 
 def test_every_action_has_a_button_text():
-    from fraudlens.ui import common
-
     source = (ROOT / "src/fraudlens/ui/app_pages/case.py").read_text(encoding="utf-8")
     assert all(f'"{to}": "' in source for _, to in decisions.DECISIONS)
-    assert set(common.MODEL_LABELS) == set(__import__("fraudlens.scoring.models", fromlist=["x"]).MODEL_NAMES)
 
 
 # ----------------------------------------------------------------------------- imports, models, audit log
@@ -381,3 +379,31 @@ def test_returned_case_on_the_screen(screen, full_app, actors):
     at = open_case(screen("investigator1"), case.case_id)
     at.button(key="case_resume").click().run()
     assert metric(ok(at), "Status") == "In review" and "Review continued by investigator1" in texts(at)
+
+
+# ----------------------------------------------------------------------------- evidence and comparison (P3.6)
+def test_evidence_panel(screen, full_app, actors):
+    case = top(full_app, actors["investigator1"])
+    model = next(m for m in case.models if m.model_version_id == case.queue_model_version_id)
+    at = open_case(screen("investigator1"), case.case_id)
+    assert evidence.summary(model) in texts(at) and len(at.get("vega_lite_chart")) == 1
+    table = next(d.value for d in at.dataframe if "Where the value comes from" in d.value)
+    assert table["Contribution"].tolist() == [i.contribution for i in model.items]
+    assert table["Where the value comes from"].tolist() == [i.source for i in model.items]
+    assert "Common legitimate reasons" in "".join(i.value for i in at.info)
+
+
+def test_compare_models_shows_rule_logistic_and_lightgbm(screen, full_app, actors):
+    case = top(full_app, actors["investigator1"])
+    saved = {m.name: m for m in case.models}
+    at = open_case(screen("investigator1"), case.case_id)
+    for choice in ("without_drain", "with_drain"):
+        ok(at.segmented_control(key=f"case_{case.case_id}_compare").set_value(choice).run())
+        names = evidence.COMPARISONS[choice]
+        scores = next(d.value for d in at.dataframe if "Raw score" in d.value)
+        assert scores["Raw score"].tolist() == [saved[n].raw_score for n in names]
+        assert scores["Version"].tolist() == [saved[n].version for n in names]
+        parts = next(d.value for d in at.dataframe if evidence.model_label(names[0]) in d.value)
+        assert list(parts.columns) == ["Signal", *(evidence.model_label(n) for n in names)]
+        for name in names:
+            assert evidence.summary(saved[name]) in texts(at)

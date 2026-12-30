@@ -1,10 +1,12 @@
 """One case: transaction, saved model signals, decisions and history."""
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
+from fraudlens import evidence
 from fraudlens.services.access import INVESTIGATOR, SUPERVISOR, AccessDenied
-from fraudlens.services.cases import CaseView, get_case, get_destination_history
+from fraudlens.services.cases import CaseView, ModelView, get_case, get_destination_history
 from fraudlens.services.decisions import (
     ASSIGNABLE,
     DECISIONS,
@@ -83,6 +85,30 @@ def reason_and_note(form: str, reason: str | None = None, note: str = "") -> Non
     )
 
 
+def contribution_bars(shown: ModelView) -> alt.Chart:
+    """Bars to the right raise the score, bars to the left lower it. The table below has the same numbers."""
+    data = pd.DataFrame(
+        {
+            "Signal": [evidence.feature_label(i.feature) for i in shown.items],
+            "Value": [evidence.value_text(i) for i in shown.items],
+            "Contribution": [i.contribution for i in shown.items],
+            "Effect": ["raises the score" if i.contribution >= 0 else "lowers the score" for i in shown.items],
+        }
+    )
+    colours = alt.Scale(domain=["raises the score", "lowers the score"], range=["#e34948", "#2a78d6"])
+    return (
+        alt.Chart(data)
+        .mark_bar(size=16, cornerRadiusEnd=4)
+        .encode(
+            x=alt.X("Contribution:Q", title="Contribution to the raw score"),
+            y=alt.Y("Signal:N", sort=None, title=None, axis=alt.Axis(labelLimit=260)),
+            color=alt.Color("Effect:N", scale=colours, legend=alt.Legend(orient="top", title=None)),
+            tooltip=["Signal", "Value", alt.Tooltip("Contribution:Q", format="+.3f")],
+        )
+        .properties(height=alt.Step(28))
+    )
+
+
 # ----------------------------------------------------------------------------- the case
 case_id = st.session_state.get("case_id")
 if case_id is None:
@@ -148,23 +174,85 @@ with right:
         )
 
 st.subheader("Why the model ranked it")
-st.caption(
-    f"{common.model_label(model.name, model.version)}, version {model.version}. Saved when the file was imported. "
-    "A positive contribution raises the score, a negative one lowers it."
-)
-st.dataframe(
-    pd.DataFrame(
-        {
-            "Signal": [i.feature for i in model.items],
-            "Value": [common.plain(i.value) for i in model.items],
-            "Contribution": [i.contribution for i in model.items],
-            "Source": [i.source for i in model.items],
-        }
-    ),
-    hide_index=True,
-    column_config={"Contribution": st.column_config.NumberColumn(format="%+.3f")},
-    alt="Signals of the model, largest contribution first",
-)
+signals, compare = st.tabs(["Evidence", "Compare models"])
+with signals:
+    st.markdown(evidence.summary(model))
+    st.altair_chart(contribution_bars(model), alt=f"Contribution of each signal. {evidence.summary(model)}")
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Signal": [evidence.feature_label(i.feature) for i in model.items],
+                "Value": [evidence.value_text(i) for i in model.items],
+                "Contribution": [i.contribution for i in model.items],
+                "Where the value comes from": [i.source for i in model.items],
+            }
+        ),
+        hide_index=True,
+        column_config={"Contribution": st.column_config.NumberColumn(format="%+.3f")},
+        alt="Signals of the model with value, contribution and source, largest contribution first",
+    )
+    reasons = evidence.innocent_reasons(model)
+    if reasons:
+        st.info("**Common legitimate reasons for this pattern**\n\n" + "\n".join(f"- {r}" for r in reasons))
+    calibration = "none (rule)" if model.simulated_risk_estimate is None else "calibrated on earlier data"
+    st.caption(
+        f"{common.model_label(model.name, model.version)}, version {model.version}. Simulated risk estimate: "
+        f"{calibration}. All values were saved when the file was imported and are not calculated again."
+    )
+
+with compare:
+    own_set = next(key for key, names in evidence.COMPARISONS.items() if model.name in names)
+    chosen = st.segmented_control(
+        "Signals the models may use",
+        list(evidence.COMPARISONS),
+        default=own_set,
+        required=True,
+        format_func=evidence.COMPARISON_LABELS.get,
+        key=f"case_{case.case_id}_compare",
+        help="The balance signal shows directly that a transaction empties the account. In this simulated data almost "
+        "every fraud does that, so models that see it look better than they would on real data.",
+    )
+    by_name = {m.name: m for m in case.models}  # ordered by version, so the newest version of a model wins
+    by_name[model.name] = model
+    shown = [by_name[name] for name in evidence.COMPARISONS[chosen] if name in by_name]
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Model": [common.model_label(m.name, m.version) for m in shown],
+                "Simulated risk estimate": [
+                    "none (rule)" if m.simulated_risk_estimate is None else f"{m.simulated_risk_estimate:.2%}"
+                    for m in shown
+                ],
+                "Raw score": [m.raw_score for m in shown],
+                "Ranks the queue": ["yes" if m is model else "no" for m in shown],
+                "Version": [m.version for m in shown],
+            }
+        ),
+        hide_index=True,
+        column_config={"Raw score": st.column_config.NumberColumn(format="%.3f")},
+        alt="Score of each model for this transaction",
+    )
+    names = list(dict.fromkeys(i.feature for m in shown for i in m.items))
+    parts = {evidence.model_label(m.name): {i.feature: i.contribution for i in m.items} for m in shown}
+    st.markdown("**Contribution of each signal**")
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Signal": [evidence.feature_label(n) for n in names],
+                **{label: [part.get(n) for n in names] for label, part in parts.items()},
+            }
+        ),
+        hide_index=True,
+        column_config={label: st.column_config.NumberColumn(format="%+.3f") for label in parts},
+        placeholder="not used",
+        alt="Contribution of each signal in each model",
+    )
+    st.caption(
+        "Compare the signs and the order inside one column, not the numbers between columns: every model has its own "
+        "scale. Different answers are normal and are a reason to look closer."
+    )
+    for m in shown:
+        st.markdown(f"- {evidence.summary(m)}")
 
 # ----------------------------------------------------------------------------- decisions
 # The version is part of every key, so a changed case always gets an empty form.

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Review workflow with reason codes, escalation, corrections and conflict detection.
 - `make seed-demo` and `make seed-demo-real`.
 - Streamlit screens for login, review queue and case, started with `make app`.
+- Evidence panel with contribution bars, sources and common legitimate reasons, and a comparison of rule, logistic regression and LightGBM.
 - Pages for imports, models and policies, and the audit log, shown by role.
 - Returned cases can be reviewed again; five wrong passwords lock an account for 15 minutes.
 

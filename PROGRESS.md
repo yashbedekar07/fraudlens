@@ -585,3 +585,16 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - Anyone who can reach the login page can lock a demo account for 15 minutes. The app only listens on the own computer, so this is accepted for now; an online version needs a limit per address as well.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.6 evidence panel and model comparison)
+
+### Completed
+- `src/fraudlens/evidence.py`: readable signal names, a fixed summary of the strongest signals, and common legitimate reasons for each signal. No AI model writes these texts — Yash
+- Case page: summary, contribution bars, table with value, contribution and source, the "common legitimate reasons" note, and the model version with its calibration.
+- Tab "Compare models": rule, logistic regression and LightGBM for the same case, with score, version, contributions and summary. The two feature sets are never mixed, so each model is compared with the rule that sees the same signals.
+
+### Design changes
+- Contributions of different models are shown side by side, but the page says that only sign and order inside one model can be compared: each model has its own scale.
+- The bars use direction and colour, so the sign can be read without seeing colours.
+
+### Spend: $0
