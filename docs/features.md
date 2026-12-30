@@ -109,4 +109,4 @@ To check that the tests work, a temporary copy of the code was broken on purpose
 | `isFraud` is added to the model columns | columns |
 | each period also gets the first step of the next one | periods |
 
-There is no score calibrator yet (P2.5). When it is built, it needs its own check that it never receives test rows; until then the period test covers this.
+The score calibrator (P2.5) has its own check: it refuses any row outside the calibration period, tested in `tests/test_calibration.py`.

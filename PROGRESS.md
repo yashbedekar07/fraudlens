@@ -330,3 +330,30 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P2.4 and P2.7: score test once and write the report (#12, #15).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.4, P2.7)
+
+### Completed
+- P2.4 Leakage experiment ([#12](https://github.com/yashbedekar07/fraudlens/issues/12), branch `feature/phase-2-models`): both models trained again with the balances after the transaction, in a separate config that the normal registry, builder and model registry refuse — Yash
+- P2.7 Evaluation report ([#15](https://github.com/yashbedekar07/fraudlens/issues/15)): `make evaluate` and `.\make.ps1 evaluate` run everything and write [docs/evaluation_report.md](docs/evaluation_report.md) — Yash
+
+### Experiments & results
+- **The proposal's target is not met.** At 100 reviews per day the corrected rule is cheaper than LightGBM `with_drain` (290 against 371 million). At 500 and 2,000 per day they are practically equal.
+- Without the drain signal, LightGBM costs less than the amount-only rule at all three capacities (at 100 per day not clearly).
+- PR-AUC on test: rule 0.970, logistic regression 0.999, LightGBM 1.000; without the drain signal 0.096, 0.246 and 0.610.
+- Leakage: the balances after the transaction lift PR-AUC without the drain signal from 0.246 to 0.598 (logistic regression) and from 0.610 to 0.818 (LightGBM).
+- Two full runs through `make.ps1` gave an identical `metrics.json`: 4.2 and 4.4 minutes, 3.5 GB peak memory.
+- Tests in WSL: 224 passed, 0 skipped; ruff clean.
+
+### Design changes
+- Nothing was retuned after the test period was scored.
+- The queue is ordered by the raw score. A test now fails if calibrated values reach the queue.
+- Idea, not tested: order the queue by risk estimate times amount. Test and later have both been scored, so no unused PaySim period remains; any future result is exploratory, not a confirmed improvement.
+
+### Obstacles & fixes
+- LightGBM needs `libgomp1` in Ubuntu. Before it was installed, one repeat run failed at the start; it was not counted. Pankaj and Abhinav need it too (README).
+
+### Next week
+- P2.9 local AI model (#17) and P2.10 release v0.1 (#18).
+
+### Spend: $0

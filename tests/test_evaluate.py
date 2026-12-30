@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -71,11 +72,51 @@ def test_every_method_is_evaluated_at_every_capacity_and_cost(results, config):
                 assert row["alerts"] <= row["capacity"]
 
 
+def test_queue_is_ordered_by_the_raw_score_not_the_calibrated_one(config, monkeypatch):
+    """Calibration that gives every row the same value must not change any alert, metric or cost."""
+    period = next(p for p in load_config().periods if p.name == "test")
+    rng = np.random.default_rng(42)
+    n = 400
+    y = (rng.random(n) < 0.1).astype("int8")
+    raw = y + rng.normal(size=n)
+    step = rng.integers(period.start, period.end + 1, n)
+    seen = []
+    original = evaluate.capacity.select_alerts
+    monkeypatch.setattr(
+        evaluate.capacity, "select_alerts", lambda score, *rest: seen.append(score) or original(score, *rest)
+    )
+    boot = config["evaluation"]["bootstrap"]
+    draws = evaluate.bootstrap.draw_blocks(period, boot["block_steps"], 10, 42)
+    outputs = []
+    for estimate in (np.full(n, 0.01), rng.random(n)):
+        s = evaluate.Scored(period, y, np.full(n, 5.0), step, {"m": raw}, {"m": estimate}, {"m": estimate}, {})
+        out, _ = evaluate.evaluate_method(s, "m", config, load_costs(), 0.1, draws)
+        outputs.append({k: out[k] for k in ("pr_auc", "capacity", "cost_curve")})
+    assert outputs[0] == outputs[1]
+    assert seen and all(score is raw for score in seen)
+
+
+def test_report_shows_both_feature_sets_next_to_their_own_rule(results, config):
+    text = evaluation_report.side_by_side(results[0]["periods"]["test"]["methods"], ["100", "500", "2000"], ["low"])
+    header = text.splitlines()[0]
+    assert header.index("with_drain") < header.index("whole balance") < header.index("without_drain")
+    assert header.index("without_drain") < header.index("amount only")
+
+
 def test_report_names_the_output_and_contains_every_section(results, config, tmp_path):
     path = tmp_path / "docs" / "report.md"
     evaluation_report.write_report(results[0], config, load_costs(), path, path.parent / "figures")
     text = path.read_text(encoding="utf-8")
-    for heading in ("Summary", "Class balance", "Expected cost", "Target", "Calibration", "Leakage", "Limitations"):
+    for heading in (
+        "Summary",
+        "Class balance",
+        "Expected cost",
+        "Target",
+        "Calibration",
+        "Leakage",
+        "Limitations",
+        "How the review",
+    ):
         assert f"## {heading}" in text
     assert "simulated risk estimate" in text and "our own assumption" in text
     assert {p.name for p in (path.parent / "figures").iterdir()} == {

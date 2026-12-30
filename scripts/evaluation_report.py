@@ -53,7 +53,7 @@ def share(x: float) -> str:
 def _save(fig, folder: Path, name: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
-    fig.savefig(folder / name, dpi=110, metadata={"Software": None})
+    fig.savefig(folder / name, dpi=110, bbox_inches="tight", metadata={"Software": None})
     plt.close(fig)
 
 
@@ -65,6 +65,12 @@ def _clean(ax, title: str, x: str, y: str) -> None:
     ax.spines[["top", "right"]].set_visible(False)
 
 
+def _legend(fig, ax) -> None:
+    """Below the plot, so it never covers a line."""
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0), ncols=3, frameon=False, fontsize=8)
+
+
 def draw_figures(results: dict, costs: dict[str, CostScenario], folder: Path) -> None:
     from evaluate import CURVE_CAPACITIES
 
@@ -74,7 +80,7 @@ def draw_figures(results: dict, costs: dict[str, CostScenario], folder: Path) ->
         curve = results["pr_curves"][name]
         ax.plot(curve["recall"], curve["precision"], color=color, lw=2, label=LABELS[name])
     _clean(ax, "Precision and recall on the test period (simulated data)", "Recall", "Precision")
-    ax.legend(frameon=False, fontsize=8)
+    _legend(fig, ax)
     _save(fig, folder, "pr_curves_test.png")
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), sharey=True)
@@ -89,7 +95,7 @@ def draw_figures(results: dict, costs: dict[str, CostScenario], folder: Path) ->
         ax.set_yscale("log")
         _clean(ax, f"{when.capitalize()} calibration", "Mean estimate in the group", "Share that is fraud")
     axes[1].set_xlabel("Mean simulated risk estimate in the group")
-    axes[0].legend(frameon=False, fontsize=8)
+    _legend(fig, axes[0])
     _save(fig, folder, "reliability_test.png")
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
@@ -102,7 +108,7 @@ def draw_figures(results: dict, costs: dict[str, CostScenario], folder: Path) ->
         ax.set_xscale("log")
         title = f"{scenario.name.capitalize()} review cost ({scenario.review:g} per alert)"
         _clean(ax, title, "Reviews per day (dot = lowest cost)", "Expected cost (millions)")
-    axes[0].legend(frameon=False, fontsize=8)
+    _legend(fig, axes[0])
     _save(fig, folder, "cost_curves_test.png")
 
 
@@ -123,7 +129,7 @@ def write_report(results: dict, config: dict, costs: dict[str, CostScenario], pa
         "yaml) before the test period was scored; the choices are explained in [model_selection.md]"
         "(model_selection.md).",
         "## Summary",
-        summary(results, capacities),
+        summary(results, capacities, list(costs)),
         "## Class balance",
         table(
             ["period", "steps", "rows", "fraud", "fraud rate"],
@@ -139,6 +145,8 @@ def write_report(results: dict, config: dict, costs: dict[str, CostScenario], pa
         f"In brackets: 95% bootstrap interval. ROC-AUC is a secondary number: with {balance['test']['fraud_rate']:.2%} "
         "fraud it looks good even for weak models.",
         f"![Precision-recall curves on test]({fig}/pr_curves_test.png)",
+        "## How the review queue is ordered",
+        queue_text(results, capacities),
         "## Results at three review capacities (test)",
         f"Each day (24 steps) the *k* highest-ranked transactions are reviewed. Test starts 4 hours before the end of "
         f'a day, so that day gets 4/24 of the capacity. "Best possible" is the recall of a perfect ranking. Amounts '
@@ -167,19 +175,76 @@ def write_report(results: dict, config: dict, costs: dict[str, CostScenario], pa
     path.write_text("\n\n".join(parts) + "\n", encoding="utf-8", newline="\n")
 
 
-def summary(results: dict, capacities: list[str]) -> str:
+SIDES = {
+    "with_drain": ("rule_baseline", "logistic_with_drain", "lightgbm_with_drain"),
+    "without_drain": ("rule_amount_only", "logistic_without_drain", "lightgbm_without_drain"),
+}
+
+
+def side_by_side(methods: dict, capacities: list[str], scenarios: list[str]) -> str:
+    """Both feature sets next to each other, each with the rule that uses the same information."""
+    names = [name for side in SIDES.values() for name in side]
+    rows = [["PR-AUC", *(f"{methods[n]['pr_auc']['value']:.3f}" for n in names)]]
+    for label, key in (("recall", "recall"), ("precision", "precision")):
+        for c in capacities:
+            rows.append([f"{label}, {int(c):,}/day", *(share(methods[n]["capacity"][c][key]) for n in names)])
+    for c in capacities:
+        cells = (methods[n]["capacity"][c] for n in names)
+        rows.append(
+            [f"fraud amount caught, {int(c):,}/day", *(share(r["caught_amount"] / r["fraud_amount"]) for r in cells)]
+        )
+    for scenario in scenarios:
+        for c in capacities:
+            cells = (methods[n]["capacity"][c]["cost"][scenario]["value"] for n in names)
+            rows.append(
+                [f"cost in millions, {scenario} review cost, {int(c):,}/day", *(f"{v / 1e6:,.1f}" for v in cells)]
+            )
+    header = ["test period"]
+    header += ["**with_drain:** rule (whole balance, then amount)", "logistic regression", "LightGBM"]
+    header += ["**without_drain:** rule (amount only)", "logistic regression", "LightGBM"]
+    return table(header, rows)
+
+
+def summary(results: dict, capacities: list[str], scenarios: list[str]) -> str:
     test = results["periods"]["test"]["methods"]
-    rows = []
-    for name in COLORS:
-        m = test[name]
-        recalls = [share(m["capacity"][c]["recall"]) for c in capacities]
-        rows.append([LABELS[name], with_ci(m["pr_auc"]), *recalls])
-    best = [share(test["rule_baseline"]["capacity"][c]["best_recall"]) for c in capacities]
-    rows.append(["*Best possible*", "1.000", *best])
+    best = ", ".join(
+        f"{share(test['rule_baseline']['capacity'][c]['best_recall'])} at {int(c):,}/day" for c in capacities
+    )
     return (
-        table(["test period", "PR-AUC (95% interval)", *(f"recall at {int(c):,}/day" for c in capacities)], rows)
-        + "\n\n"
+        "Left: methods that may look at the origin balance. Right: methods that may not. Each side has the rule that "
+        "uses the same information, so compare **inside** a side.\n\n"
+        + side_by_side(test, capacities, scenarios)
+        + f"\n\nBest possible recall: {best}.\n\n"
         + target_verdict(results)
+    )
+
+
+def queue_text(results: dict, capacities: list[str]) -> str:
+    rows = []
+    for name in MODELS:
+        q = results["queue_check"][name]
+        cells = [
+            f"{share(q[c]['recall_raw'])} / {share(q[c]['recall_estimate'])} ({q[c]['alerts_that_differ']:,})"
+            for c in capacities
+        ]
+        rows.append([LABELS[name], f"{q['distinct_raw']:,}", f"{q['distinct_estimate']:,}", *cells])
+    flags = results["rule_flags"]
+    flagged = " and ".join(f"{flags[n]['flagged']:,}" for n in ("rule_baseline", "rule_amount_only"))
+    header = ["model", "different raw scores", "different calibrated values"]
+    header += [f"recall at {int(c):,}/day: raw / calibrated (alerts that differ)" for c in capacities]
+    return (
+        "**Every queue in this report is ordered by the raw score.** The calibrated value is only the displayed "
+        "simulated risk estimate. Calibration can give many rows the same value; the table shows what would happen "
+        "if the queue used it instead (information only).\n\n"
+        + table(header, rows)
+        + "\n\n**Rules and models get the same number of reviews per day.** With T = "
+        f"{results['rule_threshold']:g} the two rules flag {flagged} of {flags['rule_baseline']['rows']:,} test rows, "
+        "nearly every TRANSFER and CASH_OUT. That total is not used for any comparison: like the models, a rule only "
+        "gets its first *k* rows of each day.\n\n"
+        "**Tie-breaks.** All methods: higher score first, then the larger amount, then the earlier row. The rule "
+        "baseline's score puts rows that move about the whole balance first and orders each group by amount; the "
+        "amount-only rule orders by amount alone. So for the rules only rows with exactly the same amount are tied, "
+        "and the earlier row wins."
     )
 
 
@@ -239,6 +304,10 @@ def cost_table(methods: dict, capacities: list[str], scenario: str) -> str:
     return title + "\n\n" + table(["method", *(f"{int(c):,}/day" for c in capacities)], rows)
 
 
+# Our explanation of the results. Written by hand, so read it again if a number in the report changes.
+READING = (Path(__file__).parent / "evaluation_reading.md").read_text(encoding="utf-8").strip()
+
+
 def _target(results: dict, model: str, baseline: str) -> tuple[bool, bool]:
     """(cheaper at every capacity and review cost, separate intervals at two or more capacities in both cases)"""
     rows = [r for r in results["periods"]["test"]["comparisons"] if (r["model"], r["baseline"]) == (model, baseline)]
@@ -279,8 +348,8 @@ def target_text(results: dict) -> str:
                 f"{r['per_day']:,}",
                 f"{r['cost'] / 1e6:,.2f}",
                 f"{r['baseline_cost'] / 1e6:,.2f}",
-                f"{r['difference'] / 1e6:,.2f} ({low / 1e6:,.2f} to {high / 1e6:,.2f})",
-                "yes" if r["difference"] < 0 else "**no**",
+                f"{r['difference'] / 1e6:,.3f} ({low / 1e6:,.2f} to {high / 1e6:,.2f})",
+                ("yes" if r["difference"] < 0 else "**no**") + (", not clearly" if low < 0 < high else ""),
                 "no" if r["intervals_overlap"] else "yes",
             ]
         )
@@ -289,7 +358,10 @@ def target_text(results: dict) -> str:
     return (
         target_verdict(results)
         + "\n\nCosts in millions; a negative difference means the model is cheaper. The difference uses the same "
-        "bootstrap draws for both methods. The pairs were fixed in the frozen config before test was scored.\n\n"
+        'bootstrap draws for both methods. "Not clearly" means its interval contains 0. The pairs were fixed in the '
+        "frozen config before test was scored.\n\n"
+        + READING
+        + "\n\n"
         + table(header, rows)
         + "\n\nNothing was retuned after seeing these numbers."
     )
@@ -320,9 +392,12 @@ def calibration_text(results: dict, config: dict) -> str:
         f"Fraud is more common in test ({rate['test']:.2%}) than in the calibration period "
         f"({rate['calibration']:.2%}), and calibration teaches a model the fraud rate of its own period. So the "
         f'"mean after" column should be compared with {rate["test"]:.3%}: an average below it means the simulated risk '
-        "estimates are **too low** for test. The order of the queue is not affected, only the shown value. In real "
+        "estimates are **too low** for test. The `with_drain` models are hardly affected, because "
+        "they separate fraud almost perfectly. The order of the queue is not affected, only the shown value. In real "
         "use the calibrator would need regular refitting on recent reviewed cases. The groups in the figure are "
-        "equally wide in log-odds; a point above the dashed line means the estimate was too low."
+        "equally wide in log-odds; a point above the dashed line means the estimate was too low. "
+        "Some groups in the middle hold very few rows, above all for the `with_drain` models, so single points can lie "
+        "far from the line. Shares of 0 are drawn at the lower edge."
     )
 
 
@@ -372,6 +447,12 @@ def limitations(boot: dict) -> str:
             "- **Simulated data.** PaySim frauds follow a few fixed habits, above all moving the whole balance. "
             "Results with `with_drain` mostly show that habit; `without_drain` is the more honest view. Neither says "
             "how the models would do on real fraud.",
+            "- **The rule baseline is strong because of how PaySim works.** Its frauds empty the whole account in one "
+            "transaction. Real fraud often does not, so a rule like this, and every model that uses `drains_account`, "
+            "would probably do much worse on real data.",
+            "- **The amount threshold adds nothing.** The best T on train was the lowest value tried (100), so the "
+            "threshold filters out almost nothing. The rule is really an order: whole balance moved first, then "
+            "larger amounts first.",
             "- **Short test period.** Test covers about 4 days. The intervals resample blocks of "
             f"{boot['block_steps']} steps ({boot['draws']:,} draws), not days, because 4 days are too few. Blocks "
             "from the same days are not fully independent, so the intervals are probably too narrow.",
@@ -380,8 +461,8 @@ def limitations(boot: dict) -> str:
             "the team worked on them at the end of the day.",
             "- **Assumed costs.** The unit costs are ours. The order of the methods depends mostly on the missed "
             "amount.",
-            "- **Fraud becomes more common over time** in PaySim because legitimate traffic drops. The simulated risk "
-            "estimates lag behind this.",
+            "- **Fraud becomes more common over time** in PaySim because legitimate traffic drops. In the later period "
+            "the simulated risk estimates of the `without_drain` models are too low because of this.",
             "- **One training run per model**, with a fixed seed. The intervals do not include training randomness.",
         ]
     )

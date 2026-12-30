@@ -141,6 +141,23 @@ def evaluate_method(
     return out, cost_draws
 
 
+def queue_check(s: Scored, name: str, capacities: list[int]) -> dict:
+    """How the queue would change if it were ordered by the calibrated estimate. For information only: the queue is
+    always ordered by the raw score, because calibration can give many rows the same value."""
+    out: dict = {"rows": len(s.y), "distinct_raw": len(np.unique(s.raw[name]))}
+    out["distinct_estimate"] = len(np.unique(s.estimate[name]))
+    for per_day in capacities:
+        by_raw, by_estimate = (
+            capacity.select_alerts(score[name], s.amount, s.step, s.period, per_day) for score in (s.raw, s.estimate)
+        )
+        out[str(per_day)] = {
+            "recall_raw": float(by_raw[s.y == 1].mean()),
+            "recall_estimate": float(by_estimate[s.y == 1].mean()),
+            "alerts_that_differ": int((by_raw & ~by_estimate).sum()),
+        }
+    return out
+
+
 def compare_cost(a: str, b: str, results: dict, draws: dict) -> list[dict]:
     """Cost of a minus cost of b at every capacity and review-cost case; below 0 means a is cheaper."""
     rows = []
@@ -222,9 +239,14 @@ def run(
         comparison = [row for a, b in settings["comparisons"] for row in compare_cost(a, b, methods, cost_draws)]
         results["periods"][period_name] = {"methods": methods, "comparisons": comparison}
         if period_name == "test":
+            results["queue_check"] = {n: queue_check(s, n, settings["capacities_per_day"]) for n in s.estimate}
+            results["rule_flags"] = {
+                n: {"rows": len(s.y), "flagged": int(s.alertable[n].sum())} for n in (*RULES, reference)
+            }
             results["pr_curves"] = {name: thin_curve(s.y, s.raw[name]) for name in bundles}
         clock.done(f"evaluate {period_name}")
 
+    results["rule_threshold"] = float(config["rule_baseline"]["amount_threshold"])
     results["leakage"] = []
     test = masks["test"]
     X_leaky = X.assign(**{c: masked[c].to_numpy() for c in leaky})
