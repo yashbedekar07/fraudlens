@@ -11,7 +11,7 @@ else
 endif
 PYTHON ?= python
 
-.PHONY: help setup test lint data split evaluate fixture
+.PHONY: help setup test lint data split evaluate fixture seed-demo seed-demo-real
 
 help:
 	@echo "make setup    - create .venv and install requirements-dev.txt"
@@ -21,6 +21,8 @@ help:
 	@echo "make split    - split data/processed/paysim.parquet by step into train/calibration/test/later (configs/splits.yaml)"
 	@echo "make evaluate - train, calibrate and test the frozen models, write docs/evaluation_report.md (about 5 minutes)"
 	@echo "make fixture  - regenerate tests/fixtures/paysim_fixture.csv (no Kaggle needed)"
+	@echo "make seed-demo      - demo database with synthetic data and demo models (RESET=1 to start again)"
+	@echo "make seed-demo-real - the same with one day of real later-period rows; needs PaySim and make evaluate"
 
 setup:
 	$(PYTHON) -m venv .venv
@@ -46,3 +48,9 @@ evaluate:
 
 fixture:
 	$(PY) scripts/make_fixture.py
+
+seed-demo:
+	$(PY) scripts/seed_demo.py $(if $(RESET),--reset)
+
+seed-demo-real:
+	$(PY) scripts/seed_demo.py --real $(if $(RESET),--reset)

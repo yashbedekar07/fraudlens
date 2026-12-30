@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Database with SQLAlchemy and Alembic (SQLite, portable to PostgreSQL); decisions, audit log and scores are append-only.
+- Import with a report of every bad row; account IDs are replaced by keyed hashes.
+- Stored scores and explanations of six models, versioned policies and the review queue.
+- Login, role checks in every service function, audit log and log redaction.
+- Review workflow with reason codes, escalation, corrections and conflict detection.
+- `make seed-demo` and `make seed-demo-real`.
+
+### Changed
+- SQLite instead of PostgreSQL in Docker, a Python service layer instead of FastAPI and JWT, Streamlit's `AppTest` instead of Playwright, no Docker Compose (`docs/proposal.md`).
+
 ## [0.1.0] - 2027-01-10
 
 ### Added

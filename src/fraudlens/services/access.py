@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from fraudlens.db.engine import Database
-from fraudlens.db.schema import ROLES, AuditEntry, User
+from fraudlens.db.schema import ROLES, AppState, AuditEntry, User
 from fraudlens.ingest.pseudonyms import Pseudonymizer
 from fraudlens.models.registry import DEFAULT_ROOT
 from fraudlens.settings import Settings
@@ -31,6 +31,7 @@ log = logging.getLogger("fraudlens.services")
 INVESTIGATOR, SUPERVISOR, ANALYST, AUDITOR = ROLES
 SCRYPT = {"n": 2**14, "r": 8, "p": 5}  # OWASP setting for 16 MB
 MIN_PASSWORD_LENGTH = 12
+REGISTRY_KEY = "model_registry"  # in app_state: the folder below artifacts/ with this database's models
 
 
 class AccessDenied(PermissionError):
@@ -50,8 +51,12 @@ class App:
     registry_root: Path = DEFAULT_ROOT
 
     @classmethod
-    def from_settings(cls, settings: Settings, registry_root: Path = DEFAULT_ROOT) -> App:
-        return cls(Database(settings.database_url), Pseudonymizer(settings.id_secret), registry_root)
+    def from_settings(cls, settings: Settings, artifacts: Path = DEFAULT_ROOT.parent) -> App:
+        """Open an existing database. It knows whether it was made with the demo models or the real ones."""
+        db = Database(settings.database_url)
+        with db.read() as session:
+            folder = session.get(AppState, REGISTRY_KEY)
+        return cls(db, Pseudonymizer(settings.id_secret), artifacts / (folder.value if folder else DEFAULT_ROOT.name))
 
 
 @dataclass(frozen=True)

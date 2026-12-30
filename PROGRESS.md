@@ -517,3 +517,27 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P3.9 seed data and the backend journeys of P3.10.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.9 demo data and P3.10 backend journeys)
+
+### Completed
+- `make seed-demo` and `make seed-demo-real` (also in `make.ps1`): key, database, five users with random passwords, models, default policy (LightGBM `without_drain`, 500 reviews per day) and one imported batch — Yash
+- Backend tests for journeys J1 and J3, and for the malformed file and the decision conflict of J6 (`tests/test_journeys.py`). The screens and the assistant part of J6 follow in Phase 3B.
+
+### Experiments & results
+- `make seed-demo` works in a clean copy of the repository without PaySim, through `make` and through `make.ps1`: 3,086 synthetic rows, 1,000 cases, 4 seconds, 7 MB.
+- `make seed-demo-real`, tested in a temporary folder: the 13,885 real rows of steps 601 to 624, 500 cases, 35 seconds, 151 MB (120 MB of it is the destination history).
+
+### Design changes
+- The database is built in a new file and moved into place at the end, so an interrupted run leaves nothing half finished. A reset renames the old database instead of deleting it.
+
+### Obstacles & fixes
+- In the first demo batch 920 of 1,000 cases were payments: in the synthetic data only payments and frauds go to accounts with balance 0, and the demo model learned that. The batch now has few payments, and 83% of the cases are TRANSFER or CASH_OUT.
+
+### Known limits
+- The demo models were trained on 5,000 synthetic rows and are not evaluated. Do not use their scores in results.
+
+### Next week
+- Phase 3B: Streamlit screens (P3.5, P3.6) and the assistant (P3.7).
+
+### Spend: $0
