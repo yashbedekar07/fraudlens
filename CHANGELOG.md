@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-10
+
 ### Added
 - Project proposal v1.1 (`docs/proposal.md`) and Word copy.
 - `.gitignore`, `.github/CODEOWNERS`.
@@ -18,6 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Feature registry and leakage-safe builder (`configs/feature_registry.yaml`, `docs/features.md`).
 - Leakage tests, including a Hypothesis property test.
 - WSL setup steps in the README.
+- Rule baseline, logistic regression and LightGBM with explanations for each row (`docs/model_selection.md`).
+- `dest_seen_before` feature: destination seen in any earlier step.
+- Calibration to a simulated risk estimate, fitted on the calibration period only.
+- Evaluation library: PR-AUC, review capacities, expected cost and bootstrap intervals; assumed costs in `configs/costs.yaml`.
+- Model registry with SHA-256 check.
+- `make evaluate` and the evaluation report (`docs/evaluation_report.md`), including the leakage experiment.
+- Local LLM benchmark script and zero-cost budget (`docs/zero_cost_budget.md`). The benchmark has not been run yet.
 
 ### Changed
+- Rule baseline: the balance rule fires only when about the whole balance moves (99% to 101%); the first version fired on 90% of legitimate TRANSFER and CASH_OUT rows in train.
+- The two 24-step destination history features are no longer used by any model, because their coverage fades over time.
 - Design: public repository, WSL instead of Docker, Streamlit instead of React (see `docs/proposal.md`).

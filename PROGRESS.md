@@ -374,3 +374,21 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P2.10 release v0.1 (#18).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.10)
+
+### Completed
+- P2.10 Release v0.1, preparation only ([#18](https://github.com/yashbedekar07/fraudlens/issues/18), branch `feature/phase-2-models`): `docs/release_notes/v0.1.md`, CHANGELOG section 0.1.0, README with `make evaluate`, package version 0.1.0 — Yash
+
+### Experiments & results
+- No new results.
+- Tests in WSL: 242 passed, 0 skipped; ruff clean.
+
+### Obstacles & fixes
+- The tag and the GitHub release are not created yet. #18 stays open until then.
+- The proposal's cost target is not met; the release notes say so.
+
+### Next week
+- Merge Phase 2, run the local AI benchmark on three laptops (#17), publish v0.1 on 2027-01-10, start P3.1.
+
+### Spend: $0
