@@ -1,6 +1,7 @@
 """Model selection on train and calibration only (P2.1-P2.5). Never reads a row after step 500.
 
     python scripts/select_models.py rules      # tune the rule threshold on train
+    python scripts/select_models.py logistic   # class weights or none, compared on calibration
 
 Each stage writes artifacts/selection/<stage>.json. The final choices are copied by hand into
 configs/final_models.yaml, which `make evaluate` uses. Results are explained in docs/model_selection.md.
@@ -14,10 +15,12 @@ import time
 from pathlib import Path
 
 import pandas as pd
-from sklearn.metrics import average_precision_score
+from sklearn.metrics import average_precision_score, brier_score_loss
 
 from fraudlens.data.load import load_until
 from fraudlens.data.split import LABEL, load_config
+from fraudlens.features.builder import build_features, load_registry
+from fraudlens.models.logistic import LogisticModel
 from fraudlens.models.rules import reference_rule_score, tune_threshold
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -56,7 +59,37 @@ def stage_rules(df: pd.DataFrame) -> dict:
     }
 
 
-STAGES = {"rules": stage_rules}
+def feature_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, list[str]]]:
+    """All model columns once, plus the column list of each feature set."""
+    sets = {name: list(columns) for name, columns in load_registry().feature_sets.items()}
+    return build_features(df, list(dict.fromkeys(c for columns in sets.values() for c in columns))).X, sets
+
+
+def stage_logistic(df: pd.DataFrame) -> dict:
+    train, calibration = period_masks(df)
+    y_train, y_cal = df.loc[train, LABEL].to_numpy(), df.loc[calibration, LABEL].to_numpy()
+    X, sets = feature_table(df)
+    rows = []
+    for name, columns in sets.items():
+        X_train, X_cal = X.loc[train, columns], X.loc[calibration, columns]
+        for weight in (None, "balanced"):
+            start = time.perf_counter()
+            model = LogisticModel(weight).fit(X_train, y_train)
+            p = model.probability(X_cal)
+            rows.append(
+                {
+                    "feature_set": name,
+                    "class_weight": weight,
+                    "pr_auc_calibration": average_precision_score(y_cal, p),
+                    "brier_calibration": brier_score_loss(y_cal, p),
+                    "fit_seconds": round(time.perf_counter() - start, 1),
+                }
+            )
+            print(rows[-1], flush=True)
+    return {"runs": rows}
+
+
+STAGES = {"rules": stage_rules, "logistic": stage_logistic}
 
 
 def main(argv: list[str] | None = None) -> int:

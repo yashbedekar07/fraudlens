@@ -11,11 +11,12 @@
 # source:           where the value comes from; shown to the investigator as provenance
 # window:           `event` = this transaction only; {start, end} = steps relative to the current step,
 #                   both inclusive. `end` must be -1 or earlier, so the same step is never used.
+#                   start: first_step = the whole past, back to the first step of the data.
 # inputs:           columns a derived feature is computed from; the builder passes it nothing else
 # model_feature:    true = may be a model column; false = pre_event, but only an ID or a time key
 # reveals_drain:    true = shows directly that a transaction empties the account; dropped from `without_drain`
 
-version: 1
+version: 2                     # raise this when a field or feature set changes
 
 fields:
   # --- raw PaySim columns: known before the decision
@@ -137,6 +138,13 @@ fields:
     inputs: [step, nameDest, amount]
     window: {start: -24, end: -1}
     model_feature: true
+  - name: dest_seen_before
+    kind: derived
+    availability: pre_event
+    source: "1 if the same nameDest received a transaction in any earlier step (current step excluded), else 0"
+    inputs: [step, nameDest]
+    window: {start: first_step, end: -1}
+    model_feature: true
 
 feature_sets:
   with_drain:
@@ -150,6 +158,7 @@ feature_sets:
     - drains_account
     - dest_prior_txn_count_24h
     - dest_prior_amount_24h
+    - dest_seen_before
   without_drain:               # must not contain any field marked reveals_drain
     - type
     - amount
@@ -158,3 +167,4 @@ feature_sets:
     - hour_of_day
     - dest_prior_txn_count_24h
     - dest_prior_amount_24h
+    - dest_seen_before

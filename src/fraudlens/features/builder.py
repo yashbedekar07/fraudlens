@@ -43,7 +43,8 @@ class Field:
     kind: str  # raw | derived
     availability: str
     source: str
-    window: tuple[int, int] | None  # None = this transaction only; else (start, end) steps, inclusive
+    # None = this transaction only; else (start, end) steps, inclusive. start None = from the first step on.
+    window: tuple[int | None, int] | None
     inputs: tuple[str, ...] = ()
     model_feature: bool = False
     reveals_drain: bool = False
@@ -117,16 +118,17 @@ def _cents(values: pd.Series) -> np.ndarray:
     return np.rint(values.to_numpy() * 100).astype("int64")
 
 
-def _window_bounds(steps: np.ndarray, accounts: pd.Series, window: tuple[int, int]) -> tuple[np.ndarray, ...]:
+def _window_bounds(steps: np.ndarray, accounts: pd.Series, window: tuple[int | None, int]) -> tuple[np.ndarray, ...]:
     """Sort rows by (account, step); for each row give the sorted slice [lo, hi) that lies in its window."""
     start, end = window
     codes = pd.factorize(accounts)[0].astype("int64")
-    offset = steps.astype("int64") - int(steps.min()) - start  # >= -start, so looking back never goes below 0
+    back = 0 if start is None else -start
+    offset = steps.astype("int64") - int(steps.min()) + back  # >= back, so looking back stays in the block
     span = int(offset.max()) + 1
     key = codes * span + offset  # one block of `span` values per account
     order = np.argsort(key, kind="stable")
     sorted_key = key[order]
-    lo = np.searchsorted(sorted_key, key + start, side="left")
+    lo = np.searchsorted(sorted_key, codes * span if start is None else key + start, side="left")
     hi = np.searchsorted(sorted_key, key + end, side="right")
     return order, lo, hi
 
@@ -143,6 +145,11 @@ def _dest_prior_amount(d: pd.DataFrame, field: Field) -> np.ndarray:
     return (total[hi] - total[lo]) / 100.0
 
 
+def _dest_seen_before(d: pd.DataFrame, field: Field) -> np.ndarray:
+    _, lo, hi = _window_bounds(d["step"].to_numpy(), d["nameDest"], field.window)
+    return (hi > lo).astype("int8")
+
+
 CALCULATIONS: dict[str, Callable[[pd.DataFrame, Field], np.ndarray]] = {
     "log_amount": _log_amount,
     "amount_to_oldbalance_org": _amount_to_oldbalance_org,
@@ -150,19 +157,21 @@ CALCULATIONS: dict[str, Callable[[pd.DataFrame, Field], np.ndarray]] = {
     "drains_account": _drains_account,
     "dest_prior_txn_count_24h": _dest_prior_txn_count,
     "dest_prior_amount_24h": _dest_prior_amount,
+    "dest_seen_before": _dest_seen_before,
 }
 
 
 # ----------------------------------------------------------------------------- registry
-def _parse_window(name: str, raw: object) -> tuple[int, int] | None:
+def _parse_window(name: str, raw: object) -> tuple[int | None, int] | None:
     if raw == "event":
         return None
-    if not isinstance(raw, dict) or set(raw) != {"start", "end"} or not all(type(v) is int for v in raw.values()):
+    valid = isinstance(raw, dict) and set(raw) == {"start", "end"} and type(raw["end"]) is int
+    if not valid or not (raw["start"] == "first_step" or type(raw["start"]) is int):
         raise RegistryError(f"{name}: window must be 'event' or {{start, end}} in whole steps, got {raw!r}")
-    start, end = raw["start"], raw["end"]
+    start, end = None if raw["start"] == "first_step" else raw["start"], raw["end"]
     if end > -1:
         raise RegistryError(f"{name}: window ends at {end}; history must end at -1 or earlier (never the same step)")
-    if start > end:
+    if start is not None and start > end:
         raise RegistryError(f"{name}: window start {start} is after end {end}")
     return start, end
 

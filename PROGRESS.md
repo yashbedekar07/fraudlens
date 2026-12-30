@@ -218,3 +218,25 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P2.2 logistic regression (#10).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.2)
+
+### Completed
+- P2.2 Logistic regression ([#10](https://github.com/yashbedekar07/fraudlens/issues/10), branch `feature/phase-2-models`): `src/fraudlens/models/logistic.py` with explanations per row; new feature `dest_seen_before` in the registry (version 2) and builder, covered by the leakage tests — Yash
+
+### Experiments & results
+- PR-AUC on calibration, balanced weights vs none: 0.9986 vs 0.9982 (with_drain), 0.357 vs 0.337 (without_drain). Balanced is chosen.
+- The drain flag alone nearly solves the simulated task; without it the model is much weaker.
+- The leakage tests were run on two broken temporary copies of the new feature (same step counted, later steps counted). Both were caught.
+- Tests in WSL: 127 passed, 0 skipped; ruff clean.
+
+### Design changes
+- History windows may start at `first_step` (the whole past). They must still end at -1 or earlier.
+
+### Obstacles & fixes
+- scikit-learn 1.10 deprecates the `C` option, so the default regularisation is used.
+
+### Next week
+- P2.3 LightGBM (#11).
+
+### Spend: $0

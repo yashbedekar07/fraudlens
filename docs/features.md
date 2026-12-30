@@ -28,6 +28,7 @@ A model may only use what is known **at the moment a transaction is scored**. Pa
 | `hour_of_day` | step mod 24 | yes | yes |
 | `dest_prior_txn_count_24h` | transactions to the same destination in the previous 24 steps | yes | yes |
 | `dest_prior_amount_24h` | total amount to the same destination in the previous 24 steps | yes | yes |
+| `dest_seen_before` | 1 if the destination received anything in any earlier step | yes | yes |
 | `oldbalanceOrg` | origin balance before | yes | no |
 | `amount_to_oldbalance_org` | amount / max(oldbalanceOrg, 1) | yes | no |
 | `drains_account` | 1 if the amount is the whole origin balance (within 0.01) and above 0 | yes | no |
@@ -62,7 +63,7 @@ Share of TRANSFER + CASH_OUT rows (the only types with fraud) that have any hist
 
 Both are kept, because more than half of the relevant rows have history. **But coverage falls sharply after step 400**, since PaySim has far fewer transactions there. In train, "no recent history" is a hint of fraud. In test, almost every row has no recent history, so a model that leans on that hint can raise false alarms. Phase 2 must check this, for example by comparing results with and without the history features on the calibration period.
 
-For comparison, "destination seen in any earlier step" stays stable (train 84.8%, calibration 85.4%, test 84.5%, later 81.9%). It is not a feature now, but it is a good candidate if the 24-step window turns out to be a problem.
+For comparison, "destination seen in any earlier step" stays stable (train 84.8%, calibration 85.4%, test 84.5%, later 81.9%). It was added as the feature `dest_seen_before` in Phase 2 (P2.2). It also uses strictly earlier steps only, and `tests/test_leakage.py` covers it.
 
 ### Left out
 
