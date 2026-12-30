@@ -110,3 +110,20 @@ The 24-step history covers 59% of TRANSFER and CASH_OUT rows in train, but only 
 - It cannot fade: its coverage is 82-85% in every period.
 - The 24-step features are no better than having no history at all, and they get worse when recent history disappears.
 - With the drain features the choice makes no real difference (all above 0.998).
+
+## 5. Calibration (P2.5)
+
+Raw scores are turned into a **simulated risk estimate**. Platt fits a line in log-odds, isotonic a rising step function. Both were fitted on steps 401-450 and compared on steps 451-500 with the Brier score (lower is better):
+
+| model | feature set | not calibrated | Platt | isotonic | chosen |
+|---|---|---|---|---|---|
+| logistic regression | with_drain | 0.000482 | 0.000038 | **0.000023** | isotonic |
+| logistic regression | without_drain | 0.098909 | 0.008695 | **0.008434** | isotonic |
+| LightGBM | with_drain | 0.0000001 | **0.0000001** | 0.0000004 | Platt |
+| LightGBM | without_drain | 0.006032 | **0.005694** | 0.005697 | Platt |
+
+- The chosen method is fitted again on the whole calibration period (401-500) for the final models.
+- Logistic regression gains most, because balanced class weights push its raw probabilities far too high.
+- For LightGBM the two methods are practically equal, and with the drain features the raw model was already as good.
+- `RiskCalibrator.fit` needs the step of every row and stops with an error if one lies outside the calibration period (tested for train, test and later steps).
+- Isotonic gives many rows the same value, so the queue is always ordered by the raw score.

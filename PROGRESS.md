@@ -286,3 +286,23 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P2.5 calibration (#13).
 
 ### Spend: $0
+
+## 2026-12-30 (P2.5)
+
+### Completed
+- P2.5 Calibration ([#13](https://github.com/yashbedekar07/fraudlens/issues/13), branch `feature/phase-2-models`): `src/fraudlens/models/calibration.py` with Platt and isotonic; the output is always named "simulated risk estimate" — Yash
+
+### Experiments & results
+- Fitted on steps 401-450, compared on 451-500 by Brier score: isotonic for logistic regression, Platt for LightGBM, for both feature sets.
+- Tests in WSL: 174 passed, 0 skipped; ruff clean. One wrong row from train, test or later is enough to make the calibrator refuse.
+
+### Design changes
+- The queue is ordered by the raw score, not by the estimate, because isotonic calibration creates many equal values.
+
+### Obstacles & fixes
+- Fraud becomes more common after the calibration period, so the estimates will probably be too low in test. The evaluation report has to show this.
+
+### Next week
+- P2.6 evaluation library (#14) and P2.8 model registry (#16).
+
+### Spend: $0

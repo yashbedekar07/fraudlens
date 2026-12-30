@@ -4,6 +4,7 @@
     python scripts/select_models.py logistic   # class weights or none, compared on calibration
     python scripts/select_models.py gbm        # LightGBM search, time-ordered folds inside train
     python scripts/select_models.py history    # which destination-history features to keep, on calibration
+    python scripts/select_models.py calibration  # Platt or isotonic: fit on 401-450, compare on 451-500
 
 Each stage writes artifacts/selection/<stage>.json. The final choices are copied by hand into
 configs/final_models.yaml, which `make evaluate` uses. Results are explained in docs/model_selection.md.
@@ -28,6 +29,7 @@ from sklearn.metrics import average_precision_score, brier_score_loss
 from fraudlens.data.load import load_until
 from fraudlens.data.split import LABEL, load_config
 from fraudlens.features.builder import build_features, load_registry
+from fraudlens.models.calibration import choose_method
 from fraudlens.models.gbm import FIXED_PARAMS, GbmModel, categorical_positions, to_matrix
 from fraudlens.models.logistic import LogisticModel
 from fraudlens.models.rules import RISKY_TYPES, RuleBaseline, reference_rule_score, tune_threshold
@@ -235,7 +237,36 @@ def stage_history(df: pd.DataFrame) -> dict:
     return {"runs": rows}
 
 
-STAGES = {"rules": stage_rules, "logistic": stage_logistic, "gbm": stage_gbm, "history": stage_history}
+# --- Calibration method per model and feature set.
+FIT_UNTIL = 450
+
+
+def stage_calibration(df: pd.DataFrame) -> dict:
+    gbm = json.loads((OUT_DIR / "gbm.json").read_text(encoding="utf-8"))["best"]
+    train, calibration = period_masks(df)
+    y_train, y_cal = df.loc[train, LABEL].to_numpy(), df.loc[calibration, LABEL].to_numpy()
+    steps, second = df.loc[calibration, "step"], (df.loc[calibration, "step"] > FIT_UNTIL).to_numpy()
+    X, sets = feature_table(df)
+    rows = []
+    for name, columns in sets.items():
+        for kind in ("logistic", "lightgbm"):
+            model = LogisticModel("balanced") if kind == "logistic" else GbmModel(gbm["params"], gbm["num_rounds"])
+            model.fit(X.loc[train, columns], y_train)
+            X_cal = X.loc[calibration, columns]
+            method, brier = choose_method(model.raw_score(X_cal), y_cal, steps, load_config(), FIT_UNTIL)
+            before = brier_score_loss(y_cal[second], model.probability(X_cal)[second])
+            rows.append({"model": kind, "feature_set": name, "uncalibrated": before, **brier, "chosen": method})
+            print(rows[-1], flush=True)
+    return {"fit_until": FIT_UNTIL, "runs": rows}
+
+
+STAGES = {
+    "rules": stage_rules,
+    "logistic": stage_logistic,
+    "gbm": stage_gbm,
+    "history": stage_history,
+    "calibration": stage_calibration,
+}
 
 
 def main(argv: list[str] | None = None) -> int:
