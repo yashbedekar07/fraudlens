@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -21,7 +22,10 @@ class Database:
     def __init__(self, url: str) -> None:
         self.url = sa.make_url(url)
         self.is_sqlite = self.url.get_backend_name() == "sqlite"
-        options: dict = {"hide_parameters": True}  # no values in error messages, so none in logs
+        options: dict = {
+            "hide_parameters": True,  # no values in error messages, so none in logs
+            "json_serializer": lambda v: json.dumps(v, separators=(",", ":"), allow_nan=False),
+        }
         if self.is_sqlite:
             if self.url.database in (None, "", ":memory:"):
                 raise ValueError("the app needs a database file; an in-memory database is not shared")

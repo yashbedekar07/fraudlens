@@ -451,3 +451,25 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P3.3 scoring and explanations.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.3 scoring and explanations)
+
+### Completed
+- P3.3 `src/fraudlens/scoring/`: models only through the registry with its hash check, stored features, scores and explanations for all six models, versioned policies and the review queue — Yash
+- `scripts/check_app_scores.py` compares the app with the offline pipeline on real rows. It reads no labels and calculates no quality metric.
+- Small demo models trained on the synthetic fixture (`src/fraudlens/demo/`), marked `demo-` and kept in their own folder.
+
+### Experiments & results
+- 100,000 real rows from the start of the test period: all nine features, all raw scores and all estimates are exactly equal to the offline pipeline. Base plus contributions equals the raw score within 0.00000003.
+- Import plus scoring of these 100,000 rows with six models: 46.7 seconds (target: under 2 minutes). The database grows by 447 MB, mostly explanations.
+
+### Design changes
+- The app uses the offline feature builder and model classes themselves, so there is no second implementation.
+- An import and its scores are one database transaction.
+- If a day arrives in several files, each file opens only the cases left for the hours covered so far. The cases can then differ from ranking the whole day at once; with whole days they are the same as in the evaluation report.
+- A new model version scores all saved transactions from the saved features before a policy can use it.
+
+### Next week
+- P3.4 login, roles and redaction.
+
+### Spend: $0

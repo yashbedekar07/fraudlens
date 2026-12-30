@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from fraudlens.db.engine import Database
+from fraudlens.demo.models import train_demo_models
 from fraudlens.ingest.pseudonyms import Pseudonymizer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,3 +60,11 @@ def synthetic() -> pd.DataFrame:
 
 def as_csv(df: pd.DataFrame) -> bytes:
     return df.to_csv(index=False).encode()
+
+
+@pytest.fixture(scope="session")
+def demo_registry(tmp_path_factory, synthetic) -> Path:
+    """Model registry with the six demo models."""
+    root = tmp_path_factory.mktemp("registry")
+    train_demo_models(synthetic, root)
+    return root
