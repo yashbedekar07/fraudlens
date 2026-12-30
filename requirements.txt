@@ -10,7 +10,8 @@ pyyaml        # configs/*.yaml (temporal split)
 kaggle        # PaySim download (make data); never used in CI
 six           # missing dependency of kaggle 2.x
 # duckdb is optional: pip install duckdb, then convert_parquet.py --engine duckdb
-fastapi
-uvicorn
+sqlalchemy>=2.0,<3
+alembic>=1.13,<2   # database migrations
+python-dotenv      # local settings in .env
 pytest
 ruff

@@ -75,10 +75,16 @@ The trained models go to `artifacts/registry/`, which git ignores.
 
 The PaySim data is not in the repository; see [data/README.md](data/README.md).
 
+## Database
+
+The app uses SQLite through SQLAlchemy, so there is no database server to install. The file is `~/.local/share/fraudlens/fraudlens.db` in your WSL home folder, outside the repository. **Do not move it to `/mnt/c` or `/mnt/d`:** we measured large inserts 10 to 30 times slower there, and opening and reading about 200 times slower. To use another place, set `FRAUDLENS_DATABASE_URL` in `.env` (see [.env.example](.env.example)).
+
+Decisions, the audit log and all scores are append-only: database triggers reject every change or deletion.
+
 ## Repository layout
 
 ```
-src/fraudlens/   Python package: data, features, models, eval, api, llm
+src/fraudlens/   Python package: data, features, models, eval, db, services, llm
 configs/         split, feature registry, frozen model choices, costs
 scripts/         data conversion, model selection, evaluation, LLM benchmark
 tests/           pytest suite (CI uses synthetic data only)

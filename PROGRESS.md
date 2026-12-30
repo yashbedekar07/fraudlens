@@ -412,3 +412,22 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P3.1 database.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.1 database)
+
+### Completed
+- P3.1 `src/fraudlens/db/`: the 12 planned tables plus `known_destinations` and `app_state`, the first Alembic migration, foreign keys on, `.env.example` — Yash
+- `decisions` and `audit_log` are append-only through triggers, tested with raw SQL. The same triggers protect imports, transactions, features, model versions, scores, explanations, policies and transcripts, because they explain past decisions.
+
+### Design changes
+- `fraudlens.api` is now `fraudlens.services` (no FastAPI). `fastapi` and `uvicorn` removed from the requirements; `sqlalchemy`, `alembic` and `python-dotenv` added.
+- The database file is in the WSL home folder, not on `/mnt/d` (much slower there).
+
+### Obstacles & fixes
+- SQLite's `INSERT OR REPLACE` deletes the old row without the delete trigger. An extra trigger rejects it, and a test covers it.
+- PostgreSQL: the migration is written for it and its SQL is generated in a test, but it has not run on a real PostgreSQL server.
+
+### Next week
+- P3.2 import and validation.
+
+### Spend: $0

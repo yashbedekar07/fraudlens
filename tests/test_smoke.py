@@ -10,5 +10,5 @@ def test_import_fraudlens():
 
 
 def test_subpackages_import():
-    for name in ("data", "features", "models", "eval", "api", "llm"):
+    for name in ("data", "features", "models", "eval", "db", "services", "llm"):
         importlib.import_module(f"fraudlens.{name}")
