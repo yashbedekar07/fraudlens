@@ -431,3 +431,23 @@ One dated entry per week (and per working day where useful). Old entries are nev
 - P3.2 import and validation.
 
 ### Spend: $0
+
+## 2026-12-30 (P3.2 import and validation)
+
+### Completed
+- P3.2 `src/fraudlens/ingest/`: file checks with every bad row and all its reasons, all-or-nothing saving, keyed hashes for account IDs, destination history — Yash
+
+### Experiments & results
+- No row of the real PaySim data is a duplicate in the seven columns we keep, and 16 rows have amount 0. So the duplicate rule and `amount >= 0` reject no real row.
+- Destination history for steps 1 to 600: 6,259,047 rows give 2,676,208 hashed destinations, 120 MB, loaded once in 25 seconds.
+
+### Design changes
+- Reports never repeat a value from the file, because a shifted column could contain an account ID.
+- `isFraud`, `isFlaggedFraud`, `newbalanceOrig` and `newbalanceDest` are dropped without being read, and the report says so.
+- The database remembers a check value of the hash key. Another key is refused, otherwise every account would get a second hash.
+- Files with a gap before them, or older than what is loaded, are accepted with a warning. Saved scores never change afterwards.
+
+### Next week
+- P3.3 scoring and explanations.
+
+### Spend: $0

@@ -3,8 +3,19 @@
 from __future__ import annotations
 
 import os
+import secrets
+import sys
+from pathlib import Path
 
+import pandas as pd
 import pytest
+
+from fraudlens.db.engine import Database
+from fraudlens.ingest.pseudonyms import Pseudonymizer
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = ROOT / "tests" / "fixtures" / "paysim_fixture.csv"
+sys.path.insert(0, str(ROOT / "scripts"))
 
 
 def _parquet_available() -> bool:
@@ -21,3 +32,30 @@ requires_parquet = pytest.mark.skipif(
     not _parquet_available() and not os.environ.get("CI"),
     reason="pyarrow.parquet cannot load on this machine (blocked DLL?); CI always runs this test",
 )
+
+
+@pytest.fixture
+def db(tmp_path):
+    """An empty, migrated database."""
+    database = Database(f"sqlite:///{(tmp_path / 'app.db').as_posix()}")
+    database.upgrade()
+    yield database
+    database.close()
+
+
+@pytest.fixture(scope="session")
+def pseudonyms() -> Pseudonymizer:
+    return Pseudonymizer(secrets.token_urlsafe(48))  # a new key per run; no test may depend on its value
+
+
+@pytest.fixture(scope="session")
+def synthetic() -> pd.DataFrame:
+    """The valid rows of the synthetic fixture."""
+    from paysim_schema import invalid_mask
+
+    df = pd.read_csv(FIXTURE)
+    return df[~invalid_mask(df)].reset_index(drop=True)
+
+
+def as_csv(df: pd.DataFrame) -> bytes:
+    return df.to_csv(index=False).encode()
